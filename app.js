@@ -590,7 +590,9 @@
     function autoResizeTextarea() {
         if (!chatRefs) return;
         chatRefs.input.style.height = "auto";
-        chatRefs.input.style.height = `${Math.min(112, chatRefs.input.scrollHeight)}px`;
+        const nextHeight = Math.min(112, chatRefs.input.scrollHeight);
+        chatRefs.input.style.height = `${nextHeight}px`;
+        chatRefs.input.style.overflowY = chatRefs.input.scrollHeight > 112 ? "auto" : "hidden";
     }
 
     // =========================================================================
@@ -728,7 +730,7 @@
         textarea.className = "composer-input";
         textarea.rows = 1;
         textarea.maxLength = MAX_INPUT_LENGTH;
-        textarea.placeholder = "サンタさん、NORAD、プレゼントについて質問（200文字以内）...";
+        textarea.placeholder = "サンタさんやプレゼントについて質問（200文字以内）...";
         textarea.setAttribute("aria-label", "メッセージ入力");
 
         const sendBtn = document.createElement("button");

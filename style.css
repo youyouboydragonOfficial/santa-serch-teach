@@ -946,6 +946,7 @@ body {
     font-size: 0.94rem;
     line-height: 1.5;
     resize: none;
+    overflow-y: hidden;
 }
 
 .composer-input::placeholder {
@@ -1039,7 +1040,27 @@ body {
     }
 
     .chat-header {
-        padding: 13px 15px;
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .chat-header__emblem {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+    }
+
+    .chat-header__title {
+        font-size: 0.96rem;
+    }
+
+    .lock-button {
+        padding: 7px 10px;
+        font-size: 0.72rem;
+    }
+
+    .composer-input {
+        font-size: 0.88rem;
     }
 
     .chat-messages {
