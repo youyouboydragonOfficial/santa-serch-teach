@@ -749,7 +749,7 @@
 
         const hint = document.createElement("span");
         hint.className = "composer-meta__hint";
-        hint.textContent = "メモリ内履歴（最大6往復送信・リロードで完全消去）";
+        hint.textContent = "メモリ内履歴のみ（リロードで完全消去）";
 
         const counter = document.createElement("span");
         counter.id = "char-counter";
