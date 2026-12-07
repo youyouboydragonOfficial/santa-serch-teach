@@ -45,15 +45,15 @@
         const xmas = new Date(year, 11, 25);
 
         if (todayStart.getTime() === eve.getTime()) {
-            return { main: "今夜はクリスマスイブ！サンタ出動準備中", suffix: " • 北極指令室" };
+            return { main: "今夜はクリスマスイブ！サンタ出動準備中", suffix: " • 北極工房オンライン" };
         }
         if (todayStart.getTime() === xmas.getTime()) {
-            return { main: "メリークリスマス！サンタさん配達中", suffix: " • 北極指令室" };
+            return { main: "メリークリスマス！サンタさん配達中", suffix: " • 北極工房オンライン" };
         }
 
         const nextEve = todayStart > xmas ? new Date(year + 1, 11, 24) : eve;
         const daysLeft = Math.round((nextEve.getTime() - todayStart.getTime()) / 86_400_000);
-        return { main: `クリスマスイブまであと ${daysLeft} 日`, suffix: " • 北極指令室" };
+        return { main: `クリスマスイブまであと ${daysLeft} 日`, suffix: " • 北極工房オンライン" };
     }
 
     function getChristmasStatusLabel() {
@@ -62,7 +62,7 @@
     }
 
     // =========================================================================
-    // 1. 60fps 聖夜の雪結晶・金粉・空飛ぶサンタそり＆トナカイ Canvas
+    // 1. 60fps 聖夜の雪結晶・ダイヤモンド星屑・サンタそり＆4頭トナカイ Canvas
     // =========================================================================
     function initWinterCanvas() {
         const canvas = document.getElementById("winter-canvas");
@@ -81,30 +81,32 @@
 
         const sleighState = {
             active: true,
-            x: -220,
-            baseY: 110,
-            speed: 88,
+            x: -240,
+            baseY: 112,
+            speed: 92,
             cooldown: 0,
             phase: 0,
         };
 
         function createParticle(randomY) {
             const roll = Math.random();
-            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景6角雪結晶, 3: 魔法の金粉
-            const kind = roll < 0.34 ? 0 : roll < 0.72 ? 1 : roll < 0.88 ? 2 : 3;
+            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景6角雪結晶, 3: 魔法の金粉, 4: 4角クリスマススター
+            const kind = roll < 0.30 ? 0 : roll < 0.62 ? 1 : roll < 0.80 ? 2 : roll < 0.92 ? 3 : 4;
             const radius =
                 kind === 0
-                    ? 1.3 + Math.random() * 1.9
+                    ? 1.4 + Math.random() * 2.0
                     : kind === 1
-                    ? 1.7 + Math.random() * 2.1
+                    ? 1.8 + Math.random() * 2.2
                     : kind === 2
-                    ? 4.2 + Math.random() * 3.8
-                    : 1.5 + Math.random() * 2.1;
+                    ? 4.8 + Math.random() * 4.2
+                    : kind === 3
+                    ? 1.6 + Math.random() * 2.2
+                    : 4.0 + Math.random() * 3.0;
 
             return {
                 kind,
                 x: Math.random() * width,
-                y: randomY ? Math.random() * height : -18 - Math.random() * 45,
+                y: randomY ? Math.random() * height : -18 - Math.random() * 48,
                 radius,
                 speedY:
                     kind === 0
@@ -114,19 +116,19 @@
                         : kind === 2
                         ? 34 + Math.random() * 22
                         : 18 + Math.random() * 16,
-                driftAmp: kind === 2 ? 22 : kind === 3 ? 28 : 13,
+                driftAmp: kind === 2 ? 22 : kind === 3 ? 28 : 14,
                 driftFreq: 0.45 + Math.random() * 0.75,
                 phase: Math.random() * Math.PI * 2,
                 rot: Math.random() * Math.PI * 2,
                 rotSpeed: (Math.random() - 0.5) * 0.9,
                 alpha:
                     kind === 0
-                        ? 0.18 + Math.random() * 0.24
+                        ? 0.2 + Math.random() * 0.24
                         : kind === 1
-                        ? 0.38 + Math.random() * 0.34
+                        ? 0.4 + Math.random() * 0.35
                         : kind === 2
-                        ? 0.32 + Math.random() * 0.34
-                        : 0.28 + Math.random() * 0.38,
+                        ? 0.36 + Math.random() * 0.36
+                        : 0.34 + Math.random() * 0.42,
             };
         }
 
@@ -134,8 +136,8 @@
             ctx.save();
             ctx.translate(x, y);
             ctx.rotate(rot);
-            ctx.strokeStyle = `rgba(235, 246, 255, ${alpha})`;
-            ctx.lineWidth = Math.max(0.8, r * 0.17);
+            ctx.strokeStyle = `rgba(238, 248, 255, ${alpha})`;
+            ctx.lineWidth = Math.max(0.9, r * 0.15);
             ctx.lineCap = "round";
 
             for (let i = 0; i < 3; i += 1) {
@@ -147,6 +149,41 @@
                 ctx.lineTo(dx, dy);
                 ctx.stroke();
             }
+
+            // 結晶の小さな枝
+            if (r >= 6) {
+                const branchR = r * 0.58;
+                for (let j = 0; j < 6; j += 1) {
+                    const a = (Math.PI / 3) * j;
+                    const bx = Math.cos(a) * branchR;
+                    const by = Math.sin(a) * branchR;
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by);
+                    ctx.lineTo(bx + Math.cos(a + 0.55) * (r * 0.24), by + Math.sin(a + 0.55) * (r * 0.24));
+                    ctx.moveTo(bx, by);
+                    ctx.lineTo(bx + Math.cos(a - 0.55) * (r * 0.24), by + Math.sin(a - 0.55) * (r * 0.24));
+                    ctx.stroke();
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawDiamondStar(x, y, r, rot, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.fillStyle = `rgba(253, 230, 138, ${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.24, -r * 0.24);
+            ctx.lineTo(r, 0);
+            ctx.lineTo(r * 0.24, r * 0.24);
+            ctx.lineTo(0, r);
+            ctx.lineTo(-r * 0.24, r * 0.24);
+            ctx.lineTo(-r, 0);
+            ctx.lineTo(-r * 0.24, -r * 0.24);
+            ctx.closePath();
+            ctx.fill();
             ctx.restore();
         }
 
@@ -155,91 +192,98 @@
             ctx.translate(x, y);
             ctx.scale(scale, scale);
 
-            // ソリ本体シルエット（深い夜空に映えるシャンパンゴールド縁取り）
-            ctx.fillStyle = "rgba(8, 18, 42, 0.92)";
-            ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
-            ctx.lineWidth = 1.1;
-
             // ソリランナー
+            ctx.strokeStyle = "rgba(253, 230, 138, 0.85)";
+            ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.moveTo(-42, 12);
-            ctx.quadraticCurveTo(-24, 15, -4, 12);
-            ctx.quadraticCurveTo(4, 11, 7, 5);
+            ctx.moveTo(-48, 13);
+            ctx.quadraticCurveTo(-24, 17, -2, 13);
+            ctx.quadraticCurveTo(6, 12, 9, 4);
             ctx.stroke();
 
-            // ソリの荷台＋プレゼント袋＋サンタ帽
+            // ソリの荷台＋赤いボディ＋プレゼント袋
+            ctx.fillStyle = "rgba(159, 18, 57, 0.92)";
             ctx.beginPath();
-            ctx.moveTo(-38, 9);
-            ctx.lineTo(-42, -5);
-            ctx.quadraticCurveTo(-30, -14, -22, -4);
-            ctx.lineTo(-10, -4);
-            ctx.quadraticCurveTo(-5, 2, -2, 9);
+            ctx.moveTo(-43, 10);
+            ctx.lineTo(-47, -6);
+            ctx.quadraticCurveTo(-33, -17, -23, -5);
+            ctx.lineTo(-9, -5);
+            ctx.quadraticCurveTo(-3, 2, 0, 10);
             ctx.closePath();
             ctx.fill();
             ctx.stroke();
 
-            // サンタのシルエット
+            // 後ろに積まれたプレゼント袋
+            ctx.fillStyle = "rgba(180, 130, 52, 0.9)";
             ctx.beginPath();
-            ctx.arc(-18, -11, 4.4, 0, Math.PI * 2);
-            ctx.fill();
-            // サンタ帽のポンポン
-            ctx.fillStyle = "#fde68a";
-            ctx.beginPath();
-            ctx.arc(-24, -15, 1.8, 0, Math.PI * 2);
+            ctx.arc(-34, -8, 6.2, 0, Math.PI * 2);
             ctx.fill();
 
-            // 手綱（トナカイへ）
-            ctx.strokeStyle = "rgba(232, 201, 135, 0.45)";
-            ctx.lineWidth = 0.8;
+            // サンタさん（帽子・ポンポン・手を振るポーズ）
+            ctx.fillStyle = "rgba(225, 29, 72, 0.95)";
+            ctx.beginPath();
+            ctx.arc(-18, -11, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#fffdf7";
+            ctx.beginPath();
+            ctx.arc(-25, -16, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 手綱
+            ctx.strokeStyle = "rgba(253, 230, 138, 0.52)";
+            ctx.lineWidth = 0.85;
             ctx.beginPath();
             ctx.moveTo(-8, -3);
-            ctx.quadraticCurveTo(18, 2, 48, -4);
+            ctx.quadraticCurveTo(32, 3, 76, -6);
             ctx.stroke();
 
-            // 2頭のトナカイ（先頭は赤い鼻ルドルフ）
+            // 4頭のトナカイ編隊（先頭は赤い鼻ルドルフ）
             const reindeerOffsets = [
-                { ox: 26, oy: 1, lead: false },
-                { ox: 52, oy: -4, lead: true },
+                { ox: 20, oy: 2, lead: false },
+                { ox: 38, oy: -1, lead: false },
+                { ox: 56, oy: -4, lead: false },
+                { ox: 76, oy: -7, lead: true },
             ];
             for (const r of reindeerOffsets) {
                 ctx.save();
                 ctx.translate(r.ox, r.oy);
-                ctx.fillStyle = "rgba(12, 24, 52, 0.94)";
-                ctx.strokeStyle = "rgba(253, 230, 138, 0.55)";
-                ctx.lineWidth = 0.9;
-                // 胴体と首・頭
+                ctx.fillStyle = "rgba(18, 30, 62, 0.94)";
+                ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
+                ctx.lineWidth = 0.95;
+
                 ctx.beginPath();
-                ctx.ellipse(0, 0, 8, 4.2, -0.1, 0, Math.PI * 2);
+                ctx.ellipse(0, 0, 7.6, 4, -0.1, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.stroke();
+
                 ctx.beginPath();
-                ctx.moveTo(5, -2);
-                ctx.lineTo(10, -8);
-                ctx.lineTo(14, -7);
-                ctx.lineTo(11, -3);
+                ctx.moveTo(4.5, -2);
+                ctx.lineTo(9.5, -7.8);
+                ctx.lineTo(13.5, -6.8);
+                ctx.lineTo(10.5, -2.8);
                 ctx.closePath();
                 ctx.fill();
-                // 角
+
                 ctx.beginPath();
-                ctx.moveTo(9, -8);
-                ctx.lineTo(7, -14);
-                ctx.moveTo(8, -11);
-                ctx.lineTo(11, -13);
+                ctx.moveTo(8.5, -7.5);
+                ctx.lineTo(6.5, -13.5);
+                ctx.moveTo(7.5, -10.5);
+                ctx.lineTo(10.5, -12.5);
                 ctx.stroke();
-                // 躍動する脚
+
                 ctx.beginPath();
-                ctx.moveTo(-5, 3);
-                ctx.lineTo(-9, 9);
-                ctx.moveTo(4, 3);
-                ctx.lineTo(9, 8);
+                ctx.moveTo(-4.5, 3);
+                ctx.lineTo(-8.5, 8.8);
+                ctx.moveTo(3.8, 3);
+                ctx.lineTo(8.5, 7.8);
                 ctx.stroke();
-                // ルドルフの赤い鼻
+
                 if (r.lead) {
                     ctx.fillStyle = "#fb7185";
                     ctx.shadowColor = "#f43f5e";
-                    ctx.shadowBlur = 10;
+                    ctx.shadowBlur = 14;
                     ctx.beginPath();
-                    ctx.arc(14.5, -7, 2.2, 0, Math.PI * 2);
+                    ctx.arc(14, -6.8, 2.6, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.shadowBlur = 0;
                 }
@@ -257,9 +301,9 @@
             canvas.height = Math.floor(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            const targetCount = Math.min(105, Math.max(52, Math.floor((width * height) / 14500)));
+            const targetCount = Math.min(120, Math.max(60, Math.floor((width * height) / 13000)));
             particles = Array.from({ length: targetCount }, () => createParticle(true));
-            sleighState.baseY = Math.max(66, height * 0.14);
+            sleighState.baseY = Math.max(66, height * 0.13);
             if (reduceMotion) {
                 sleighState.x = Math.min(width * 0.24, 240);
             }
@@ -271,7 +315,7 @@
 
             ctx.clearRect(0, 0, width, height);
 
-            // 雪結晶＆魔法の金粉
+            // 雪結晶＆クリスマススター＆魔法の金粉
             for (let i = 0; i < particles.length; i += 1) {
                 const p = particles[i];
                 if (!reduceMotion) {
@@ -281,24 +325,26 @@
                     p.rot += p.rotSpeed * dt;
                 }
 
-                if (p.y > height + 20) {
+                if (p.y > height + 24) {
                     particles[i] = createParticle(false);
                     continue;
                 }
-                if (p.x < -24) p.x = width + 20;
-                if (p.x > width + 24) p.x = -20;
+                if (p.x < -26) p.x = width + 22;
+                if (p.x > width + 26) p.x = -22;
 
                 if (p.kind === 2) {
                     drawCrystalFlake(p.x, p.y, p.radius, p.rot, p.alpha);
+                } else if (p.kind === 4) {
+                    drawDiamondStar(p.x, p.y, p.radius, p.rot, p.alpha);
                 } else if (p.kind === 3 || p.kind === 0) {
-                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.2);
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.3);
                     const rgb = p.kind === 3 ? "253, 224, 138" : "220, 240, 255";
                     grad.addColorStop(0, `rgba(${rgb}, ${p.alpha})`);
                     grad.addColorStop(0.55, `rgba(${rgb}, ${p.alpha * 0.36})`);
                     grad.addColorStop(1, `rgba(${rgb}, 0)`);
                     ctx.fillStyle = grad;
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.radius * 2.2, 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, p.radius * 2.3, 0, Math.PI * 2);
                     ctx.fill();
                 } else {
                     ctx.fillStyle = `rgba(244, 249, 255, ${p.alpha})`;
@@ -308,52 +354,55 @@
                 }
             }
 
-            // 空飛ぶサンタそり＆魔法の軌跡
+            // 空飛ぶサンタそり＆4頭トナカイ＆キラめくトレイル
             if (!reduceMotion) {
                 if (sleighState.active) {
                     sleighState.x += sleighState.speed * dt;
-                    sleighState.phase += dt * 1.4;
+                    sleighState.phase += dt * 1.45;
                     const sy = sleighState.baseY + Math.sin(sleighState.phase) * 14;
 
-                    if (Math.random() < 0.72) {
+                    if (Math.random() < 0.85) {
                         sleighTrail.push({
-                            x: sleighState.x - 36,
-                            y: sy + 6 + (Math.random() - 0.5) * 8,
-                            r: 1.4 + Math.random() * 2.2,
+                            x: sleighState.x - 44,
+                            y: sy + 7 + (Math.random() - 0.5) * 10,
+                            r: 1.6 + Math.random() * 2.5,
                             life: 1.0,
+                            isRuby: Math.random() < 0.25,
                         });
                     }
 
                     for (let i = sleighTrail.length - 1; i >= 0; i -= 1) {
                         const t = sleighTrail[i];
-                        t.life -= dt * 0.9;
+                        t.life -= dt * 0.78;
                         if (t.life <= 0) {
                             sleighTrail.splice(i, 1);
                             continue;
                         }
-                        ctx.fillStyle = `rgba(253, 224, 138, ${t.life * 0.68})`;
+                        ctx.fillStyle = t.isRuby
+                            ? `rgba(251, 113, 133, ${t.life * 0.65})`
+                            : `rgba(253, 224, 138, ${t.life * 0.75})`;
                         ctx.beginPath();
                         ctx.arc(t.x, t.y, t.r * t.life, 0, Math.PI * 2);
                         ctx.fill();
                     }
 
-                    drawSantaSleigh(sleighState.x, sy, width < 640 ? 0.78 : 1.02);
+                    drawSantaSleigh(sleighState.x, sy, width < 640 ? 0.86 : 1.18);
 
-                    if (sleighState.x > width + 160) {
+                    if (sleighState.x > width + 200) {
                         sleighState.active = false;
-                        sleighState.cooldown = 3.5;
+                        sleighState.cooldown = 2.5;
                     }
                 } else {
                     sleighTrail = [];
                     sleighState.cooldown -= dt;
                     if (sleighState.cooldown <= 0) {
                         sleighState.active = true;
-                        sleighState.x = -160;
-                        sleighState.baseY = Math.max(60, Math.min(height * 0.22, 165));
+                        sleighState.x = -190;
+                        sleighState.baseY = Math.max(58, Math.min(height * 0.22, 165));
                     }
                 }
             } else {
-                drawSantaSleigh(sleighState.x, sleighState.baseY, width < 640 ? 0.78 : 1.0);
+                drawSantaSleigh(sleighState.x, sleighState.baseY, width < 640 ? 0.86 : 1.1);
             }
 
             if (!reduceMotion && !document.hidden) {
@@ -641,39 +690,37 @@
         return el;
     }
 
-    function buildNorthStarSvg() {
-        const svg = createSvgElement("svg", { viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
-        const path = createSvgElement("path", {
-            d: "M12 2L14.1 9.9L22 12L14.1 14.1L12 22L9.9 14.1L2 12L9.9 9.9L12 2Z",
-            fill: "#FDE68A",
-        });
-        svg.appendChild(path);
-        return svg;
-    }
-
-    function buildSantaBadgeSvg() {
-        const svg = createSvgElement("svg", { viewBox: "0 0 32 32", fill: "none", "aria-hidden": "true" });
-        // サンタの帽子シルエット
+    function buildSantaPortraitSvg() {
+        const svg = createSvgElement("svg", { viewBox: "0 0 48 48", fill: "none", "aria-hidden": "true" });
+        // 顔
+        svg.appendChild(createSvgElement("circle", { cx: "24", cy: "26", r: "11", fill: "#FDE2C8" }));
+        // ほっぺ＆目
+        svg.appendChild(createSvgElement("circle", { cx: "18.5", cy: "27", r: "2", fill: "#FB7185", opacity: "0.7" }));
+        svg.appendChild(createSvgElement("circle", { cx: "29.5", cy: "27", r: "2", fill: "#FB7185", opacity: "0.7" }));
+        svg.appendChild(createSvgElement("circle", { cx: "20.5", cy: "24", r: "1.3", fill: "#1E293B" }));
+        svg.appendChild(createSvgElement("circle", { cx: "27.5", cy: "24", r: "1.3", fill: "#1E293B" }));
+        // 白いひげ
         svg.appendChild(
             createSvgElement("path", {
-                d: "M7 21 C8 12 15 7 24 10 C22 13 23 16 25 18 L24 21 Z",
+                d: "M12 27 C12 38 18 43 24 43 C30 43 36 38 36 27 C33 30 28 29 24 28 C20 29 15 30 12 27 Z",
+                fill: "#FFFDF9",
+            })
+        );
+        svg.appendChild(createSvgElement("circle", { cx: "24", cy: "26.5", r: "2.1", fill: "#F43F5E" }));
+        // サンタ帽
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M12 20 C14 7 26 2 37 8 C35 11 36 15 38 17 L37 20 Z",
                 fill: "#E11D48",
             })
         );
-        svg.appendChild(createSvgElement("circle", { cx: "25.5", cy: "11", r: "2.8", fill: "#FFFDF7" }));
-        svg.appendChild(createSvgElement("rect", { x: "6", y: "19.5", width: "20", height: "4.8", rx: "2.4", fill: "#FFFDF7" }));
-        svg.appendChild(
-            createSvgElement("path", {
-                d: "M16 25.2 L16.9 27.6 L19.4 28.5 L16.9 29.4 L16 31.8 L15.1 29.4 L12.6 28.5 L15.1 27.6 Z",
-                fill: "#FDE68A",
-            })
-        );
+        svg.appendChild(createSvgElement("circle", { cx: "39", cy: "9", r: "3.6", fill: "#FFFDF9" }));
+        svg.appendChild(createSvgElement("rect", { x: "11", y: "17.5", width: "27", height: "5.2", rx: "2.6", fill: "#FFFDF9" }));
         return svg;
     }
 
     function buildElfBadgeSvg() {
         const svg = createSvgElement("svg", { viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
-        // エルフのトンガリ帽子＆ゴールドベル
         svg.appendChild(
             createSvgElement("path", {
                 d: "M5 17 C7 9 13 5 19 7 C17 11 18 14 19 17 Z",
@@ -710,8 +757,128 @@
             "stroke-linejoin": "round",
             "aria-hidden": "true",
         });
+        // 星屑を飛ばすような送信アイコン
         svg.appendChild(createSvgElement("path", { d: "M22 2L11 13" }));
         svg.appendChild(createSvgElement("path", { d: "M22 2L15 22L11 13L2 9L22 2Z" }));
+        return svg;
+    }
+
+    function buildSantaSearchSvg() {
+        const svg = createSvgElement("svg", {
+            viewBox: "0 0 96 62",
+            fill: "none",
+            class: "santa-search-svg",
+            "aria-hidden": "true",
+        });
+
+        // 1. 右側のインターネット地球儀（North Pole Cyber Globe）
+        const globeGroup = createSvgElement("g", {});
+        globeGroup.appendChild(
+            createSvgElement("circle", {
+                cx: "68",
+                cy: "34",
+                r: "19",
+                fill: "rgba(14, 116, 144, 0.32)",
+                stroke: "#38BDF8",
+                "stroke-width": "1.5",
+            })
+        );
+        const orbitRing = createSvgElement("g", { class: "cyber-globe-ring" });
+        orbitRing.appendChild(
+            createSvgElement("ellipse", {
+                cx: "68",
+                cy: "34",
+                rx: "19",
+                ry: "7.5",
+                stroke: "rgba(253, 230, 138, 0.72)",
+                "stroke-width": "1.1",
+                "stroke-dasharray": "3 2",
+            })
+        );
+        orbitRing.appendChild(
+            createSvgElement("ellipse", {
+                cx: "68",
+                cy: "34",
+                rx: "7.5",
+                ry: "19",
+                stroke: "rgba(125, 211, 252, 0.72)",
+                "stroke-width": "1.1",
+            })
+        );
+        globeGroup.appendChild(orbitRing);
+        // ネット上の検索ヒット点
+        globeGroup.appendChild(createSvgElement("circle", { cx: "62", cy: "28", r: "2.4", fill: "#FDE68A", class: "search-spark" }));
+        globeGroup.appendChild(createSvgElement("circle", { cx: "74", cy: "39", r: "2.2", fill: "#34D399", class: "search-spark search-spark--delay" }));
+        globeGroup.appendChild(createSvgElement("circle", { cx: "73", cy: "25", r: "1.9", fill: "#FB7185", class: "search-spark" }));
+        svg.appendChild(globeGroup);
+
+        // 2. 左側のサンタクロース（体・顔・ひげ・赤い服・帽子）
+        const santa = createSvgElement("g", { class: "santa-actor" });
+        // 赤いコート
+        santa.appendChild(
+            createSvgElement("path", {
+                d: "M11 54 C11 40 35 40 35 54 Z",
+                fill: "#E11D48",
+                stroke: "#FFFDF9",
+                "stroke-width": "1.4",
+            })
+        );
+        // 顔
+        santa.appendChild(createSvgElement("circle", { cx: "23", cy: "30", r: "9.5", fill: "#FDE2C8" }));
+        santa.appendChild(createSvgElement("circle", { cx: "26.5", cy: "29", r: "1.2", fill: "#1E293B" }));
+        santa.appendChild(createSvgElement("circle", { cx: "28", cy: "31", r: "1.9", fill: "#FB7185", opacity: "0.75" }));
+        // ひげ
+        santa.appendChild(
+            createSvgElement("path", {
+                d: "M13.5 31 C13.5 41 18.5 45 24 45 C29.5 45 33 40 32.5 31 C29 34 25 33 23 32 C19 33 16 34 13.5 31 Z",
+                fill: "#FFFDF9",
+            })
+        );
+        // 帽子
+        santa.appendChild(
+            createSvgElement("path", {
+                d: "M13 24 C15 12 26 9 34 14 C32 17 32 20 34 22 L33 24 Z",
+                fill: "#E11D48",
+            })
+        );
+        santa.appendChild(createSvgElement("circle", { cx: "35.5", cy: "14.5", r: "3.1", fill: "#FFFDF9" }));
+        santa.appendChild(createSvgElement("rect", { x: "12.5", y: "22", width: "21.5", height: "4.4", rx: "2.2", fill: "#FFFDF9" }));
+        svg.appendChild(santa);
+
+        // 3. サンタが持つ黄金の虫眼鏡（地球儀の上を探索スキャン）
+        const magnifier = createSvgElement("g", { class: "santa-magnifier" });
+        magnifier.appendChild(
+            createSvgElement("line", {
+                x1: "36",
+                y1: "40",
+                x2: "49",
+                y2: "33",
+                stroke: "#FDE68A",
+                "stroke-width": "2.6",
+                "stroke-linecap": "round",
+            })
+        );
+        magnifier.appendChild(
+            createSvgElement("circle", {
+                cx: "56",
+                cy: "29",
+                r: "8.2",
+                fill: "rgba(186, 230, 253, 0.25)",
+                stroke: "#FDE68A",
+                "stroke-width": "2.2",
+            })
+        );
+        // レンズ内のキラキラ反射
+        magnifier.appendChild(
+            createSvgElement("path", {
+                d: "M53 25 A4 4 0 0 1 59 26",
+                stroke: "#FFFFFF",
+                "stroke-width": "1.3",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(magnifier);
+
         return svg;
     }
 
@@ -744,12 +911,28 @@
 
             if (meta.badge) {
                 const tag = document.createElement("span");
-                tag.className = meta.isFallback ? "msg-tag msg-tag--fallback" : "msg-tag";
+                tag.className = meta.isFallback
+                    ? "msg-tag msg-tag--fallback"
+                    : meta.isGrounded
+                    ? "msg-tag msg-tag--grounded"
+                    : "msg-tag";
                 tag.textContent = meta.badge;
                 header.appendChild(tag);
             }
 
             bubble.appendChild(header);
+
+            if (Array.isArray(meta.searchQueries) && meta.searchQueries.length > 0) {
+                const qBar = document.createElement("div");
+                qBar.className = "search-queries-bar";
+                for (const q of meta.searchQueries) {
+                    const pill = document.createElement("span");
+                    pill.className = "search-query-pill";
+                    pill.textContent = `🔍 ${q}`;
+                    qBar.appendChild(pill);
+                }
+                bubble.appendChild(qBar);
+            }
         }
 
         const body = document.createElement("p");
@@ -772,41 +955,27 @@
         const bubble = document.createElement("div");
         bubble.className = "thinking-bubble";
 
-        const compass = document.createElement("div");
-        compass.className = "polar-compass";
-        compass.setAttribute("aria-hidden", "true");
-
-        const outer = document.createElement("div");
-        outer.className = "polar-compass__outer";
-        const inner = document.createElement("div");
-        inner.className = "polar-compass__inner";
-        const orbit = document.createElement("div");
-        orbit.className = "polar-compass__orbit";
-
-        const core = buildNorthStarSvg();
-        core.setAttribute("class", "polar-compass__core");
-
-        compass.appendChild(outer);
-        compass.appendChild(inner);
-        compass.appendChild(orbit);
-        compass.appendChild(core);
+        const stage = document.createElement("div");
+        stage.className = "santa-search-stage";
+        stage.appendChild(buildSantaSearchSvg());
 
         const copy = document.createElement("div");
         copy.className = "thinking-copy";
 
         const title = document.createElement("div");
         title.className = "thinking-copy__title";
-        title.textContent = "北極のエルフが最新情報を確認中です...";
+        title.textContent = "サンタさんがネットの最新情報を探索中です...";
 
         const sub = document.createElement("div");
         sub.className = "thinking-copy__sub";
 
         const subText = document.createElement("span");
-        subText.textContent = "市場相場・聖夜ソリルート照合中";
+        subText.textContent = "世界の相場・聖夜データをスキャン中";
 
         const dots = document.createElement("span");
         dots.className = "aurora-dots";
         dots.setAttribute("aria-hidden", "true");
+        dots.appendChild(document.createElement("span"));
         dots.appendChild(document.createElement("span"));
         dots.appendChild(document.createElement("span"));
         dots.appendChild(document.createElement("span"));
@@ -817,7 +986,7 @@
         copy.appendChild(title);
         copy.appendChild(sub);
 
-        bubble.appendChild(compass);
+        bubble.appendChild(stage);
         bubble.appendChild(copy);
         row.appendChild(bubble);
 
@@ -868,7 +1037,7 @@
 
         const emblem = document.createElement("div");
         emblem.className = "chat-header__emblem";
-        emblem.appendChild(buildSantaBadgeSvg());
+        emblem.appendChild(buildSantaPortraitSvg());
 
         const titles = document.createElement("div");
         titles.className = "chat-header__titles";
@@ -933,7 +1102,7 @@
         wSender.appendChild(wName);
         const wTag = document.createElement("span");
         wTag.className = "msg-tag";
-        wTag.textContent = "North Pole Live";
+        wTag.textContent = "🎄 North Pole Live";
         wHeader.appendChild(wSender);
         wHeader.appendChild(wTag);
         welcomeBubble.appendChild(wHeader);
@@ -1149,7 +1318,7 @@
         } finally {
             isUnlocking = false;
             unlockButton.disabled = false;
-            if (labelEl) labelEl.textContent = "聖夜の北極回線を開く";
+            if (labelEl) labelEl.textContent = "聖夜の北極扉を開く";
         }
     }
 
@@ -1229,8 +1398,14 @@
 
             thinkingRow.remove();
 
-            const badge = decrypted.grounded ? "Web検索確認済み" : "北極エルフ案内";
-            appendMessageBubble(replyText, "bot", { badge, isFallback: false });
+            const isGrounded = Boolean(decrypted.grounded);
+            const badge = isGrounded ? "🌐 ネット検索で確認済み" : "🎅 北極エルフ案内";
+            appendMessageBubble(replyText, "bot", {
+                badge,
+                isGrounded,
+                searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
+                isFallback: false,
+            });
             chatHistory.push({
                 role: "model",
                 parts: [{ text: replyText }],
@@ -1240,7 +1415,7 @@
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             appendMessageBubble(fallbackReply, "bot", {
-                badge: "エルフ予備回線",
+                badge: "🎁 エルフ予備回線",
                 isFallback: true,
             });
             chatHistory.push({
