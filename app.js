@@ -2124,8 +2124,14 @@
                         rateErr.retryable = false;
                         throw rateErr;
                     }
+                    if (finalResult?.ok === false && finalResult.status >= 500) {
+                        const upErr = new Error("UPSTREAM_UNAVAILABLE");
+                        upErr.code = "UPSTREAM_UNAVAILABLE";
+                        upErr.retryable = false;
+                        throw upErr;
+                    }
                     const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
-                    badPayloadErr.retryable = Boolean(finalResult?.ok === false && (!finalResult.status || finalResult.status >= 500));
+                    badPayloadErr.retryable = false;
                     throw badPayloadErr;
                 }
 
@@ -2273,12 +2279,15 @@
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             const isRateLimited = err?.code === "RATE_LIMITED";
+            const isUpstreamBusy = err?.code === "UPSTREAM_UNAVAILABLE";
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "🎁 エルフ予備回線",
                 searchFooterText: isRateLimited
                     ? "🔎 ネット検索・API上限：無料枠上限のため予備回線（AI検索なし）で応答"
+                    : isUpstreamBusy
+                    ? "🕯️ ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
                     : "📡 ネット検索：未実施（5秒再試行後も接続不可・オフライン代替応答）",
-                searchFooterClass: isRateLimited ? "msg-search-footer--attempted" : "msg-search-footer--offline",
+                searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
             });
             chatHistory.push({
