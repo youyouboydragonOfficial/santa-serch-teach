@@ -211,6 +211,47 @@ body {
     animation: twinkle-slow 2.6s ease-in-out infinite alternate;
 }
 
+.tree-chimney-smoke {
+    transform-origin: 1138px 160px;
+    animation: smoke-drift 4.6s ease-in-out infinite alternate;
+}
+
+@keyframes smoke-drift {
+    0% { opacity: 0.45; transform: translate3d(0, 2px, 0) scale(0.95); }
+    100% { opacity: 0.92; transform: translate3d(4px, -6px, 0) scale(1.08); }
+}
+
+.sky-ornaments {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.ornament-drop {
+    position: absolute;
+    top: -4px;
+    width: clamp(40px, 4.4vw, 62px);
+    height: auto;
+    transform-origin: top center;
+    filter: drop-shadow(0 8px 18px rgba(2, 6, 20, 0.55));
+}
+
+.ornament-drop--left {
+    left: clamp(8px, 2.2vw, 34px);
+    animation: ornament-sway 4.4s ease-in-out infinite alternate;
+}
+
+.ornament-drop--right {
+    right: clamp(10px, 2.4vw, 38px);
+    animation: ornament-sway 5.2s ease-in-out 1.1s infinite alternate-reverse;
+}
+
+@keyframes ornament-sway {
+    0% { transform: rotate(-4deg); }
+    100% { transform: rotate(4deg); }
+}
+
 .horizon-glow {
     position: absolute;
     left: -10%;
@@ -1364,6 +1405,14 @@ body {
    7. モバイル・小画面最適化＆モーション配慮
    ========================================================= */
 @media (max-width: 640px) {
+    .sky-ornaments {
+        opacity: 0.72;
+    }
+
+    .ornament-drop--right {
+        top: 6px;
+        right: 4px;
+    }
     .app-viewport {
         padding: 8px;
     }
@@ -1466,6 +1515,8 @@ body {
     .christmas-moon__halo,
     .aurora-curtain,
     .tree-ornaments,
+    .tree-chimney-smoke,
+    .ornament-drop,
     .bulb,
     .vault-crest__ring,
     .status-dot,

@@ -9,7 +9,9 @@
     const MAX_HISTORY_MESSAGES = 12; // API文脈送信用の直近6往復（ユーザー送信回数自体は無制限）
     const HKDF_INFO = "santa-vault-unlock-v1";
     const RETRY_WINDOW_MS = 5_000;
-    const FIRST_ATTEMPT_TIMEOUT_MS = 11_000;
+    const CONNECT_TIMEOUT_MS = 7_500;
+    const STREAM_IDLE_TIMEOUT_MS = 22_000;
+    const RETRY_CONNECT_TIMEOUT_MS = 2_000;
 
     // =========================================================================
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
@@ -22,6 +24,7 @@
     };
     let isUnlocking = false;
     let isSending = false;
+    let triggerChristmasSparkleBurst = null;
 
     // 認証ゲート要素
     const polarShell = document.getElementById("polar-shell");
@@ -79,8 +82,31 @@
         let dpr = 1;
         let particles = [];
         let sleighTrail = [];
+        let burstStars = [];
         let rafId = 0;
         let lastTime = performance.now();
+
+        triggerChristmasSparkleBurst = () => {
+            if (reduceMotion || !width || !height) return;
+            const originX = width * 0.5;
+            const originY = height * 0.72;
+            for (let i = 0; i < 18; i += 1) {
+                const angle = -Math.PI + Math.random() * Math.PI * 2;
+                const speed = 48 + Math.random() * 130;
+                burstStars.push({
+                    x: originX + (Math.random() - 0.5) * Math.min(width * 0.4, 240),
+                    y: originY + (Math.random() - 0.5) * 40,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 40,
+                    r: 3 + Math.random() * 3.8,
+                    life: 1.0,
+                    tone: i % 3, // 0: gold, 1: ruby, 2: emerald
+                });
+            }
+            if (burstStars.length > 72) {
+                burstStars = burstStars.slice(-72);
+            }
+        };
 
         const sleighState = {
             active: true,
@@ -93,8 +119,8 @@
 
         function createParticle(randomY) {
             const roll = Math.random();
-            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景6角雪結晶, 3: 魔法の金粉, 4: 4角クリスマススター
-            const kind = roll < 0.30 ? 0 : roll < 0.62 ? 1 : roll < 0.80 ? 2 : roll < 0.92 ? 3 : 4;
+            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景6角雪結晶, 3: 魔法の金粉, 4: 4角クリスマススター, 5: 聖夜イルミボケ玉
+            const kind = roll < 0.25 ? 0 : roll < 0.54 ? 1 : roll < 0.72 ? 2 : roll < 0.84 ? 3 : roll < 0.93 ? 4 : 5;
             const radius =
                 kind === 0
                     ? 1.4 + Math.random() * 2.0
@@ -104,7 +130,9 @@
                     ? 4.8 + Math.random() * 4.2
                     : kind === 3
                     ? 1.6 + Math.random() * 2.2
-                    : 4.0 + Math.random() * 3.0;
+                    : kind === 4
+                    ? 4.0 + Math.random() * 3.0
+                    : 2.8 + Math.random() * 4.2;
 
             return {
                 kind,
@@ -118,12 +146,15 @@
                         ? 24 + Math.random() * 22
                         : kind === 2
                         ? 34 + Math.random() * 22
+                        : kind === 5
+                        ? 10 + Math.random() * 14
                         : 18 + Math.random() * 16,
-                driftAmp: kind === 2 ? 22 : kind === 3 ? 28 : 14,
+                driftAmp: kind === 2 ? 22 : kind === 3 ? 28 : kind === 5 ? 20 : 14,
                 driftFreq: 0.45 + Math.random() * 0.75,
                 phase: Math.random() * Math.PI * 2,
                 rot: Math.random() * Math.PI * 2,
                 rotSpeed: (Math.random() - 0.5) * 0.9,
+                bokehColor: kind === 5 ? (Math.random() < 0.45 ? "244, 63, 94" : Math.random() < 0.7 ? "52, 211, 153" : "253, 224, 138") : "",
                 alpha:
                     kind === 0
                         ? 0.2 + Math.random() * 0.24
@@ -131,6 +162,8 @@
                         ? 0.4 + Math.random() * 0.35
                         : kind === 2
                         ? 0.36 + Math.random() * 0.36
+                        : kind === 5
+                        ? 0.16 + Math.random() * 0.24
                         : 0.34 + Math.random() * 0.42,
             };
         }
@@ -339,21 +372,48 @@
                     drawCrystalFlake(p.x, p.y, p.radius, p.rot, p.alpha);
                 } else if (p.kind === 4) {
                     drawDiamondStar(p.x, p.y, p.radius, p.rot, p.alpha);
-                } else if (p.kind === 3 || p.kind === 0) {
-                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.3);
-                    const rgb = p.kind === 3 ? "253, 224, 138" : "220, 240, 255";
+                } else if (p.kind === 3 || p.kind === 0 || p.kind === 5) {
+                    const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.4);
+                    const rgb = p.kind === 5 ? p.bokehColor : p.kind === 3 ? "253, 224, 138" : "220, 240, 255";
                     grad.addColorStop(0, `rgba(${rgb}, ${p.alpha})`);
                     grad.addColorStop(0.55, `rgba(${rgb}, ${p.alpha * 0.36})`);
                     grad.addColorStop(1, `rgba(${rgb}, 0)`);
                     ctx.fillStyle = grad;
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.radius * 2.3, 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, p.radius * 2.4, 0, Math.PI * 2);
                     ctx.fill();
                 } else {
                     ctx.fillStyle = `rgba(244, 249, 255, ${p.alpha})`;
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
                     ctx.fill();
+                }
+            }
+
+            // メッセージ送信・解除時のクリスマススター祝福バースト
+            if (!reduceMotion && burstStars.length > 0) {
+                for (let b = burstStars.length - 1; b >= 0; b -= 1) {
+                    const s = burstStars[b];
+                    s.life -= dt * 1.15;
+                    if (s.life <= 0) {
+                        burstStars.splice(b, 1);
+                        continue;
+                    }
+                    s.x += s.vx * dt;
+                    s.y += s.vy * dt;
+                    s.vy += 65 * dt;
+                    ctx.save();
+                    if (s.tone === 0) {
+                        drawDiamondStar(s.x, s.y, s.r * s.life, s.life * 3, s.life * 0.9);
+                    } else {
+                        ctx.fillStyle = s.tone === 1
+                            ? `rgba(251, 113, 133, ${s.life * 0.85})`
+                            : `rgba(110, 231, 183, ${s.life * 0.82})`;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, s.r * 0.65 * s.life, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.restore();
                 }
             }
 
@@ -1803,7 +1863,7 @@
                     offlineErr.retryable = true;
                     throw offlineErr;
                 }
-                data = await unlockOnce(FIRST_ATTEMPT_TIMEOUT_MS);
+                data = await unlockOnce(CONNECT_TIMEOUT_MS);
             } catch (firstErr) {
                 if (!firstErr?.retryable) {
                     throw firstErr;
@@ -1863,6 +1923,7 @@
 
             passwordInput.value = "";
             mountChatWorkspace(bundle.workspaceConfig);
+            if (triggerChristmasSparkleBurst) triggerChristmasSparkleBurst();
         } catch (error) {
             authError.textContent = error instanceof Error ? error.message : "認証に失敗しました。";
             authError.hidden = false;
@@ -1892,6 +1953,7 @@
         updateCounterAndButton();
 
         appendMessageBubble(rawText, "user");
+        if (triggerChristmasSparkleBurst) triggerChristmasSparkleBurst();
         chatHistory.push({
             role: "user",
             parts: [{ text: rawText }],
@@ -1957,9 +2019,14 @@
             thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
         };
 
-        const runSingleChatAttempt = async (encryptedPayload, timeoutMs, enableSlowNotice) => {
+        const runSingleChatAttempt = async (encryptedPayload, connectTimeoutMs, enableSlowNotice) => {
             const attemptCtrl = new AbortController();
-            const attemptTimer = setTimeout(() => attemptCtrl.abort("CLIENT_TIMEOUT"), timeoutMs);
+            let idleTimer = null;
+            const resetIdleTimer = () => {
+                if (idleTimer) clearTimeout(idleTimer);
+                idleTimer = setTimeout(() => attemptCtrl.abort("STREAM_IDLE_TIMEOUT"), STREAM_IDLE_TIMEOUT_MS);
+            };
+            const connectTimer = setTimeout(() => attemptCtrl.abort("CLIENT_CONNECT_TIMEOUT"), connectTimeoutMs);
             const slowTimer = enableSlowNotice
                 ? setTimeout(() => {
                       if (activeMode !== "retrying") {
@@ -1982,12 +2049,19 @@
                     }),
                     signal: attemptCtrl.signal,
                 });
+                clearTimeout(connectTimer);
 
                 if (response.status === 401) {
                     const authErr = new Error("AUTH_EXPIRED");
                     authErr.code = "AUTH_EXPIRED";
                     authErr.retryable = false;
                     throw authErr;
+                }
+                if (response.status === 429) {
+                    const quotaErr = new Error("RATE_LIMITED");
+                    quotaErr.code = "RATE_LIMITED";
+                    quotaErr.retryable = false;
+                    throw quotaErr;
                 }
                 if (response.status === 400 || response.status === 403) {
                     const badErr = new Error(`HTTP_${response.status}`);
@@ -2000,6 +2074,7 @@
                     throw srvErr;
                 }
 
+                resetIdleTimer();
                 let finalResult = null;
                 const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
 
@@ -2011,6 +2086,7 @@
                     while (true) {
                         const { value, done } = await reader.read();
                         if (done) break;
+                        resetIdleTimer();
                         buffer += decoder.decode(value, { stream: true });
 
                         let newlineIndex;
@@ -2042,8 +2118,14 @@
                 }
 
                 if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
+                    if (finalResult?.status === 429) {
+                        const rateErr = new Error("RATE_LIMITED");
+                        rateErr.code = "RATE_LIMITED";
+                        rateErr.retryable = false;
+                        throw rateErr;
+                    }
                     const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
-                    badPayloadErr.retryable = Boolean(finalResult?.ok === false && (!finalResult.status || finalResult.status >= 500 || finalResult.status === 429));
+                    badPayloadErr.retryable = Boolean(finalResult?.ok === false && (!finalResult.status || finalResult.status >= 500));
                     throw badPayloadErr;
                 }
 
@@ -2069,7 +2151,8 @@
                 retryErr.retryable = true;
                 throw retryErr;
             } finally {
-                clearTimeout(attemptTimer);
+                clearTimeout(connectTimer);
+                if (idleTimer) clearTimeout(idleTimer);
                 if (slowTimer) clearTimeout(slowTimer);
             }
         };
@@ -2087,7 +2170,7 @@
                     offlineErr.retryable = true;
                     throw offlineErr;
                 }
-                resultBundle = await runSingleChatAttempt(encryptedPayload, FIRST_ATTEMPT_TIMEOUT_MS, true);
+                resultBundle = await runSingleChatAttempt(encryptedPayload, CONNECT_TIMEOUT_MS, true);
             } catch (firstErr) {
                 if (!firstErr?.retryable) {
                     throw firstErr;
@@ -2116,7 +2199,7 @@
                         try {
                             resultBundle = await runSingleChatAttempt(
                                 encryptedPayload,
-                                Math.max(900, Math.min(2600, remainingMs)),
+                                Math.max(1000, Math.min(RETRY_CONNECT_TIMEOUT_MS, remainingMs)),
                                 false
                             );
                             break;
@@ -2189,10 +2272,13 @@
             // 5秒間の再通信でも回復しなかった場合はエルフ予備回線で会話継続
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
+            const isRateLimited = err?.code === "RATE_LIMITED";
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "🎁 エルフ予備回線",
-                searchFooterText: "📡 ネット検索：未実施（5秒再試行後も接続不可・オフライン代替応答）",
-                searchFooterClass: "msg-search-footer--offline",
+                searchFooterText: isRateLimited
+                    ? "🔎 ネット検索・API上限：無料枠上限のため予備回線（AI検索なし）で応答"
+                    : "📡 ネット検索：未実施（5秒再試行後も接続不可・オフライン代替応答）",
+                searchFooterClass: isRateLimited ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
             });
             chatHistory.push({
