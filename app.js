@@ -13,6 +13,7 @@
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
     // =========================================================================
     let chatHistory = [];
+    let santaThoughtNotes = []; // 今セッション中にユーザーが語ったサンタへの想い（リロードで完全消去）
     let authSession = {
         token: null,
         aesKey: null,
@@ -612,6 +613,78 @@
         };
     }
 
+    function classifyUserDialogContext(rawText, giftJudgment) {
+        const text = String(rawText || "").trim();
+        const normalized = text.normalize("NFKC").toLowerCase();
+
+        if (giftJudgment && giftJudgment.category !== "一般質問") {
+            const giftWish = /欲し|ほし|お願い|頼[むみ]|期待|楽しみ|dream|want|wish/i.test(normalized);
+            return {
+                intent: "gift",
+                emotionTone: giftWish ? "プレゼントへの期待・ワクワク感" : "プレゼントについての相談",
+                recentThoughts: santaThoughtNotes.slice(-4),
+            };
+        }
+
+        const hasTrackingOrPriceCue =
+            /norad|フライト|レーダー|追跡|トラッカー|最新|今年|現在|価格|値段|いくら|相場|発売|ランキング|人気|在庫|天気|ニュース|どこ|場所|位置|price|cost|latest|where|track|flight|news/i.test(
+                normalized
+            );
+
+        const thoughtRegex =
+            /信じ|思[いうえ]|感じ|好き|大好き|尊敬|すご[いく]|応援|素敵|優し[いく]|夢|希望|心|気持|サンタ観|印象|思い出|子供|子ども|昔|大人に|友達に|いない|ウソ|嘘|本当[はに]?|大変|心配|寂し|悲し|嬉し|楽し|ありがた|感謝|伝えたい|手紙|ずっと|これからも|僕にとって|私にとって|俺にとって|自分にとって|サンタは|サンタって|サンタさんって|believe|think|feel|love|miss|wonder|hope|real|true|kind|memory|childhood|heart|letter|grateful/i;
+
+        const softOpinionRegex = /(?:かな|よね|だなぁ|だな|と思う|気がする|なんです|なんだ|だよ|ですね)[！!。？?\s]*$/i;
+
+        if (!hasTrackingOrPriceCue && (thoughtRegex.test(normalized) || (/サンタ|クリスマス|プレゼント|エルフ|トナカイ|santa|christmas/i.test(normalized) && softOpinionRegex.test(normalized)))) {
+            let emotionTone = "サンタクロースについての個人的な想い・考察";
+            if (/いない|ウソ|嘘|友達|大人|大変|疲|心配|寂し|悲し|不安|無理|疑|real|tired|sad|worry|hard/i.test(normalized)) {
+                emotionTone = "揺れる気持ち・心配や純粋な問いかけ";
+            } else if (/信じ|大好き|好き|尊敬|すご|応援|素敵|優し|希望|幸せ|夢|嬉し|感謝|ありがと|believe|love|hope|kind|thank/i.test(normalized)) {
+                emotionTone = "サンタへの信頼・憧れ・温かい想い";
+            } else if (/思い出|昔|子供|子ども|手紙|伝え|願|memory|childhood|wish|letter/i.test(normalized)) {
+                emotionTone = "思い出・願い・メッセージ";
+            }
+
+            return {
+                intent: "santa_thoughts",
+                emotionTone,
+                recentThoughts: santaThoughtNotes.slice(-4),
+            };
+        }
+
+        const pureGreetingRegex =
+            /^(?:こんにちは|こんばんは|おはよう|おはようございます|はじめまして|よろしく|よろしくお願いします|メリークリスマス|ハッピーホリデー|ハロー|やあ|おつかれ|お疲れ様|サンタさん|merry\s*christmas|happy\s*holidays|hello|hi|hey|good\s*morning|good\s*evening|greetings)[！!。、,.〜～\s]*$/i;
+        const startsWithGreeting =
+            /^(?:こんにちは|こんばんは|おはよう|はじめまして|メリークリスマス|hello|hi|hey|good\s*morning|good\s*evening)/i.test(
+                normalized
+            );
+
+        if (pureGreetingRegex.test(normalized) || (startsWithGreeting && !hasTrackingOrPriceCue && text.length <= 24)) {
+            return {
+                intent: "greeting",
+                emotionTone: "温かな挨拶・呼びかけ",
+                recentThoughts: santaThoughtNotes.slice(-4),
+            };
+        }
+
+        return {
+            intent: "christmas_question",
+            emotionTone: hasTrackingOrPriceCue ? "最新情報・追跡の質問" : "クリスマスの知識・質問",
+            recentThoughts: santaThoughtNotes.slice(-4),
+        };
+    }
+
+    function recordUserThoughtInMemory(rawText, dialogMeta) {
+        if (!dialogMeta || dialogMeta.intent !== "santa_thoughts") return;
+        const snippet = String(rawText || "").trim().replace(/\s+/g, " ").slice(0, 110);
+        if (!snippet || santaThoughtNotes.includes(snippet)) return;
+        santaThoughtNotes.push(snippet);
+        if (santaThoughtNotes.length > 5) {
+            santaThoughtNotes = santaThoughtNotes.slice(-5);
+        }
+    }
+
     // =========================================================================
     // 4. API停止・上限到達時のエルフ自然フォールバック応答
     // =========================================================================
@@ -622,7 +695,13 @@
         if (!isJapanese && /[a-zA-Z]/.test(text)) {
             const lower = text.toLowerCase();
             if (/(thank|thx)/i.test(lower)) {
-                return "You're very welcome! Our North Pole relay is running on backup starlight right now, so feel free to ask anything else about Santa or Christmas.";
+                return "You're very welcome! Even on our quiet North Pole lantern line, I'm right here listening—feel free to share more thoughts or questions about Santa.";
+            }
+            if (judgment?.intent === "greeting") {
+                return "Hello and merry wishes from the North Pole! Our main relay is resting softly for a moment, yet Santa and the elves are wide awake. How are you feeling about Christmas, or what's on your mind about Santa today?";
+            }
+            if (judgment?.intent === "santa_thoughts") {
+                return `Thank you for sharing what you truly think and feel about Santa ("${text.slice(0, 60)}"). Even when our live cloud link pauses briefly, those heartfelt thoughts are the very magic that keeps the sleigh glowing. Tell me more about what Santa means to you!`;
             }
             if (/(enter|chimney|door|house)/i.test(lower)) {
                 return "Santa always enters homes using special Christmas magic! Even when our live search relay is resting for a moment, that gentle holiday magic is always ready.";
@@ -639,17 +718,35 @@
                 case "比較的安価なプレゼント":
                     return "Books, treats, stationery, and small keepsakes are very affordable and easy to pack onto the sleigh, so Santa is very likely able to bring something like that!";
                 default:
-                    return "Our live North Pole search link is briefly busy with holiday traffic, but the elves are still here! Feel free to ask about Santa's sleigh route, NORAD tracking, reindeer, or gift ideas.";
+                    return "Our live North Pole search link is briefly busy with holiday traffic, but the elves are still here! Feel free to ask about Santa's sleigh route, NORAD tracking, reindeer, or share what you feel about Santa.";
             }
         }
 
         const trimmed = text.replace(/\s+/g, "");
-        if (trimmed.length <= 1) {
-            return "それはサンタさんのことではないようです。私たちはクリスマスの魔法に関することにしか集中できません。サンタさんに関する質問をしてくださいね。";
+        if (trimmed.length <= 1 && !/^(サンタ|雪)/.test(trimmed)) {
+            return "それはサンタさんのことではないようです。私たちはクリスマスの魔法に関することにしか集中できません。サンタさんに関する質問や、あなたの想いを教えてくださいね。";
+        }
+
+        if (judgment?.intent === "greeting") {
+            if (/こんばんは/.test(text)) {
+                return "こんばんは！今夜も北極の空には美しいオーロラがゆらめいていますよ。今は予備のランタン回線から笑顔でお返事しています。今日あなたがサンタさんについて感じていることや、聞いてみたいことがあれば何でも話してくださいね。";
+            }
+            if (/おはよう/.test(text)) {
+                return "おはようございます！北極の工房ではトナカイたちも元気に朝の準備を進めていますよ。少し検索回線が混み合っていますが、サンタさんについて思っていることやクリスマスのお話をいつでも気軽に聞かせてくださいね。";
+            }
+            return "こんにちは！北極の秘密チャットへようこそ、お声がけくださって嬉しいです。ただいまメイン回線が一時混み合っているため書庫の控え室からお返事していますが、サンタさんへの想いや気になることをぜひ気軽に話しかけてくださいね。";
+        }
+
+        if (judgment?.intent === "santa_thoughts") {
+            const excerpt = text.slice(0, 40);
+            if (judgment?.emotionTone?.includes("揺れる")) {
+                return `「${excerpt}」というお気持ち、とても正直で大切なお話だと感じています。いろんな声を耳にするときほど、サンタさんをどう捉えるか心に揺れが生まれますよね。いま回線が一時混み合っていますが、あなたがそう感じる理由や気持ちをもっと聞かせてもらえると嬉しいです。`;
+            }
+            return `「${excerpt}」と率直に伝えてくださってありがとうございます。今ちょうど通信が混雑中で予備回線からのお返事になりますが、あなたがサンタさんに向けるその温かな眼差しそのものが北極の灯りになります。ぜひもう少し、あなたにとってのサンタさんへの想いを聞かせてくださいね。`;
         }
 
         if (/ありがとう|ありがと|感謝/.test(text)) {
-            return "どういたしまして！現在、北極の検索回線が少し混み合っていますが、エルフはすぐそばにいます。他に何かお手伝いできることはありますか？";
+            return "どういたしまして！現在、北極の検索回線が少し混み合っていますが、エルフはすぐそばにいます。他に何かお手伝いできることや、話したいことがあればいつでもどうぞ。";
         }
 
         if (/さようなら|バイバイ|またね|これで終わり|おしまい/.test(text)) {
@@ -673,9 +770,9 @@
                 return "ただいま検索回線が混み合っていますが、お菓子や本・文房具などの手頃なプレゼント（数百〜千円台）は調達しやすくソリのスペースにも収まりやすいため、サンタさんが用意できる可能性がとても高いです！";
             default:
                 if (/サンタ|トナカイ|ソリ|北極|クリスマス|norad|フライト|プレゼント|エルフ/.test(text.toLowerCase())) {
-                    return "ただいま北極の最新検索回線が混み合っているため、エルフの控え室から直接お答えしています。NORADの追跡情報やトナカイのこと、気になるプレゼントの相談などがあれば、続けてお尋ねくださいね。";
+                    return "ただいま北極の最新検索回線が混み合っているため、エルフの控え室から直接お答えしています。NORADの追跡情報やトナカイのこと、サンタさんについて感じていることなどがあれば、続けてお尋ねくださいね。";
                 }
-                return "それはサンタさんのことではないようです。私たちはクリスマスの魔法に関することにしか集中できません。サンタさんに関する質問をしてくださいね。";
+                return "それはサンタさんのことではないようです。私たちはクリスマスの魔法に関することにしか集中できません。サンタさんに関する質問や、あなたの想いを教えてくださいね。";
         }
     }
 
@@ -882,6 +979,182 @@
         return svg;
     }
 
+    function buildSantaBookSvg() {
+        const svg = createSvgElement("svg", {
+            class: "santa-book-svg",
+            viewBox: "0 0 96 60",
+            fill: "none",
+            "aria-hidden": "true",
+        });
+
+        // 1. 温かいランタンの灯り（右側）
+        const lanternGlow = createSvgElement("g", { class: "santa-lantern-glow" });
+        lanternGlow.appendChild(
+            createSvgElement("circle", {
+                cx: "76",
+                cy: "25",
+                r: "15",
+                fill: "rgba(251, 191, 36, 0.22)",
+            })
+        );
+        lanternGlow.appendChild(
+            createSvgElement("circle", {
+                cx: "76",
+                cy: "25",
+                r: "8.5",
+                fill: "rgba(253, 230, 138, 0.36)",
+            })
+        );
+        svg.appendChild(lanternGlow);
+
+        // ランタン本体と吊り下げ金具
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M76 6 L76 14",
+                stroke: "#FDE68A",
+                "stroke-width": "1.6",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("rect", {
+                x: "70",
+                y: "15",
+                width: "12",
+                height: "17",
+                rx: "3",
+                fill: "rgba(251, 191, 36, 0.34)",
+                stroke: "#FDE68A",
+                "stroke-width": "1.6",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M76 20 Q79 24 76 28 Q73 24 76 20 Z",
+                fill: "#FEF08A",
+            })
+        );
+
+        // 舞い上がる金色のぬくもり光粒
+        svg.appendChild(
+            createSvgElement("circle", {
+                class: "book-spark",
+                cx: "56",
+                cy: "18",
+                r: "2",
+                fill: "#FDE68A",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("circle", {
+                class: "book-spark book-spark--delay",
+                cx: "65",
+                cy: "13",
+                r: "1.6",
+                fill: "#FDA4AF",
+            })
+        );
+
+        // 2. 開かれたサンタの羊皮紙の本（北極書庫）
+        const bookGroup = createSvgElement("g", { class: "santa-book-pages" });
+        bookGroup.appendChild(
+            createSvgElement("path", {
+                d: "M38 38 Q50 32 62 38 L62 50 Q50 45 38 50 Z",
+                fill: "#FFFBEB",
+                stroke: "#F59E0B",
+                "stroke-width": "1.4",
+            })
+        );
+        bookGroup.appendChild(
+            createSvgElement("path", {
+                d: "M50 35 L50 47",
+                stroke: "#D97706",
+                "stroke-width": "1.4",
+            })
+        );
+        bookGroup.appendChild(
+            createSvgElement("line", {
+                x1: "41",
+                y1: "41",
+                x2: "47",
+                y2: "39.5",
+                stroke: "#B45309",
+                "stroke-width": "1.1",
+                "stroke-linecap": "round",
+            })
+        );
+        bookGroup.appendChild(
+            createSvgElement("line", {
+                x1: "53",
+                y1: "39.5",
+                x2: "59",
+                y2: "41",
+                stroke: "#B45309",
+                "stroke-width": "1.1",
+                "stroke-linecap": "round",
+            })
+        );
+        // しおりリボン
+        bookGroup.appendChild(
+            createSvgElement("path", {
+                d: "M53 46 L53 54 L55.5 52 L58 54 L58 47",
+                fill: "#E11D48",
+            })
+        );
+        svg.appendChild(bookGroup);
+
+        // 3. 読書・寄り添いながらうなずくサンタさん
+        const reader = createSvgElement("g", { class: "santa-reader" });
+        reader.appendChild(
+            createSvgElement("path", {
+                d: "M9 52 C9 39 37 39 37 52 Z",
+                fill: "#E11D48",
+            })
+        );
+        reader.appendChild(createSvgElement("circle", { cx: "23", cy: "31", r: "8.8", fill: "#FDE2C8" }));
+        reader.appendChild(createSvgElement("circle", { cx: "25.5", cy: "29.5", r: "1.1", fill: "#1E293B" }));
+        reader.appendChild(
+            createSvgElement("path", {
+                d: "M13.5 31 C13.5 41 18.5 45 24 45 C29.5 45 33 40 32.5 31 C29 34 25 33 23 32 C19 33 16 34 13.5 31 Z",
+                fill: "#FFFDF9",
+            })
+        );
+        reader.appendChild(
+            createSvgElement("path", {
+                d: "M13 24 C15 12 26 9 34 14 C32 17 32 20 34 22 L33 24 Z",
+                fill: "#E11D48",
+            })
+        );
+        reader.appendChild(createSvgElement("circle", { cx: "35.5", cy: "14.5", r: "3.1", fill: "#FFFDF9" }));
+        reader.appendChild(createSvgElement("rect", { x: "12.5", y: "22", width: "21.5", height: "4.4", rx: "2.2", fill: "#FFFDF9" }));
+        svg.appendChild(reader);
+
+        // 4. 金色の羽ペン（言葉を書き留め・考え中）
+        const quill = createSvgElement("g", { class: "santa-quill" });
+        quill.appendChild(
+            createSvgElement("path", {
+                d: "M54 39 L63 23 C65 25 65 29 61 34 L54 39 Z",
+                fill: "#FDE68A",
+                stroke: "#F59E0B",
+                "stroke-width": "1.1",
+            })
+        );
+        quill.appendChild(
+            createSvgElement("line", {
+                x1: "54",
+                y1: "39",
+                x2: "61",
+                y2: "27",
+                stroke: "#FFFBEB",
+                "stroke-width": "1",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(quill);
+
+        return svg;
+    }
+
     function appendMessageBubble(text, sender, meta = {}) {
         if (!chatRefs) return;
 
@@ -915,6 +1188,10 @@
                     ? "msg-tag msg-tag--fallback"
                     : meta.isGrounded
                     ? "msg-tag msg-tag--grounded"
+                    : meta.isEmpathy
+                    ? "msg-tag msg-tag--empathy"
+                    : meta.isLocal
+                    ? "msg-tag msg-tag--local"
                     : "msg-tag";
                 tag.textContent = meta.badge;
                 header.appendChild(tag);
@@ -946,7 +1223,47 @@
         row.scrollIntoView({ behavior: "smooth", block: "end" });
     }
 
-    function createThinkingElement() {
+    function setThinkingPhase(row, mode, isFallback, intent) {
+        if (!row || !row._bubbleEl) return;
+
+        const normalizedMode = mode === "searching" ? "searching" : "local";
+        const modeChanged = row._currentMode !== normalizedMode;
+        row._currentMode = normalizedMode;
+        row._currentFallback = Boolean(isFallback);
+
+        if (normalizedMode === "searching") {
+            row._bubbleEl.className = "thinking-bubble thinking-bubble--searching";
+            if (modeChanged) {
+                row._stageEl.className = "santa-search-stage";
+                row._stageEl.replaceChildren(buildSantaSearchSvg());
+            }
+            row._titleEl.textContent = "サンタさんがネットの最新情報を探索中です...";
+            row._subTextEl.textContent = "世界の相場・最新ニュースをライブ検索中";
+            return;
+        }
+
+        row._bubbleEl.className = "thinking-bubble thinking-bubble--local";
+        if (modeChanged) {
+            row._stageEl.className = "santa-book-stage";
+            row._stageEl.replaceChildren(buildSantaBookSvg());
+        }
+
+        if (isFallback) {
+            row._titleEl.textContent = "検索回線が混雑中のため、検索なしモードで考え中です...";
+            row._subTextEl.textContent = "北極の知恵と記憶をたどってお返事を作成中";
+        } else if (intent === "greeting") {
+            row._titleEl.textContent = "サンタさんが笑顔でお返事を準備中です...";
+            row._subTextEl.textContent = "北極の書斎から温かいご挨拶をお届けします";
+        } else if (intent === "santa_thoughts") {
+            row._titleEl.textContent = "サンタさんがあなたの想いを受け止めています...";
+            row._subTextEl.textContent = "検索は使わず、あなたの気持ちに寄り添って考え中";
+        } else {
+            row._titleEl.textContent = "サンタさんが北極の書庫で考え中です...";
+            row._subTextEl.textContent = "検索を使わずにクリスマスの伝承から調査中";
+        }
+    }
+
+    function createThinkingElement(initialMode = "local", intent = "general") {
         const row = document.createElement("div");
         row.className = "msg-row msg-row--bot";
         row.setAttribute("role", "status");
@@ -956,21 +1273,17 @@
         bubble.className = "thinking-bubble";
 
         const stage = document.createElement("div");
-        stage.className = "santa-search-stage";
-        stage.appendChild(buildSantaSearchSvg());
 
         const copy = document.createElement("div");
         copy.className = "thinking-copy";
 
         const title = document.createElement("div");
         title.className = "thinking-copy__title";
-        title.textContent = "サンタさんがネットの最新情報を探索中です...";
 
         const sub = document.createElement("div");
         sub.className = "thinking-copy__sub";
 
         const subText = document.createElement("span");
-        subText.textContent = "世界の相場・聖夜データをスキャン中";
 
         const dots = document.createElement("span");
         dots.className = "aurora-dots";
@@ -989,6 +1302,14 @@
         bubble.appendChild(stage);
         bubble.appendChild(copy);
         row.appendChild(bubble);
+
+        row._bubbleEl = bubble;
+        row._stageEl = stage;
+        row._titleEl = title;
+        row._subTextEl = subText;
+        row._currentMode = "";
+
+        setThinkingPhase(row, initialMode, false, intent);
 
         return row;
     }
@@ -1024,6 +1345,7 @@
     function mountChatWorkspace(workspaceConfig) {
         chatMount.replaceChildren();
         chatHistory = [];
+        santaThoughtNotes = [];
 
         const workspace = document.createElement("div");
         workspace.className = "chat-workspace";
@@ -1158,7 +1480,7 @@
         textarea.className = "composer-input";
         textarea.rows = 1;
         textarea.maxLength = MAX_INPUT_LENGTH;
-        textarea.placeholder = "サンタさんやプレゼントを質問...";
+        textarea.placeholder = "質問や、サンタさんへの想い・気持ちを話してみてね...";
         textarea.setAttribute("aria-label", "メッセージ入力");
 
         const sendBtn = document.createElement("button");
@@ -1232,6 +1554,7 @@
 
     function lockWorkspace(noticeText) {
         chatHistory = [];
+        santaThoughtNotes = [];
         authSession = { token: null, aesKey: null };
         isSending = false;
         chatRefs = null;
@@ -1345,11 +1668,47 @@
         });
 
         const recentHistory = chatHistory.slice(-MAX_HISTORY_MESSAGES);
-        const judgment = analyzeGiftRequest(rawText);
+        const baseJudgment = analyzeGiftRequest(rawText);
+        const dialogContext = classifyUserDialogContext(rawText, baseJudgment);
+        const judgment = {
+            ...baseJudgment,
+            intent: dialogContext.intent,
+            emotionTone: dialogContext.emotionTone,
+            recentThoughts: dialogContext.recentThoughts,
+        };
+        recordUserThoughtInMemory(rawText, dialogContext);
 
-        const thinkingRow = createThinkingElement();
+        const searchLikelyCue =
+            judgment.category !== "一般質問" ||
+            /最新|今年|現在|いま|価格|値段|いくら|相場|発売|ランキング|人気|在庫|天気|ニュース|norad|フライト|レーダー|追跡|トラッカー|どこ|位置|場所|調べ|検索|price|cost|latest|current|today|where|track|flight|news|search/i.test(
+                rawText
+            );
+        const initialMode = searchLikelyCue && judgment.intent !== "greeting" ? "searching" : "local";
+
+        const thinkingRow = createThinkingElement(initialMode, judgment.intent);
         chatRefs.messages.appendChild(thinkingRow);
         thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
+
+        let phaseStartedAt = performance.now();
+        let activeMode = initialMode;
+        const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+        const switchPhaseWithDwell = async (nextMode, nextFallback) => {
+            const normalizedNext = nextMode === "searching" ? "searching" : "local";
+            if (normalizedNext !== activeMode) {
+                const elapsed = performance.now() - phaseStartedAt;
+                if (elapsed < 950) {
+                    await waitMs(950 - elapsed);
+                }
+                phaseStartedAt = performance.now();
+                activeMode = normalizedNext;
+            }
+            setThinkingPhase(thinkingRow, normalizedNext, nextFallback, judgment.intent);
+            thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
+        };
+
+        const controller = new AbortController();
+        const requestTimer = setTimeout(() => controller.abort("CLIENT_TIMEOUT"), 28_000);
 
         try {
             const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
@@ -1368,6 +1727,7 @@
                     iv: encryptedPayload.iv,
                     ciphertext: encryptedPayload.ciphertext,
                 }),
+                signal: controller.signal,
             });
 
             if (response.status === 401) {
@@ -1380,15 +1740,55 @@
                 throw new Error(`HTTP_${response.status}`);
             }
 
-            const result = await response.json();
-            if (!result?.encrypted || !result?.iv || !result?.ciphertext) {
+            let finalResult = null;
+            const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+
+            if (contentType.includes("application/x-ndjson") && response.body) {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = "";
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+
+                    let newlineIndex;
+                    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+                        const line = buffer.slice(0, newlineIndex).trim();
+                        buffer = buffer.slice(newlineIndex + 1);
+                        if (!line) continue;
+
+                        const evt = JSON.parse(line);
+                        if (evt?.type === "phase") {
+                            await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
+                        } else if (evt?.type === "result") {
+                            finalResult = evt;
+                        }
+                    }
+                }
+
+                const tail = buffer.trim();
+                if (tail) {
+                    const evt = JSON.parse(tail);
+                    if (evt?.type === "phase") {
+                        await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
+                    } else if (evt?.type === "result") {
+                        finalResult = evt;
+                    }
+                }
+            } else {
+                finalResult = await response.json();
+            }
+
+            if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
                 throw new Error("INVALID_ENCRYPTED_RESPONSE");
             }
 
             const decrypted = await decryptJsonPayload(
                 authSession.aesKey,
-                result.iv,
-                result.ciphertext
+                finalResult.iv,
+                finalResult.ciphertext
             );
 
             const replyText = String(decrypted?.reply || "").trim();
@@ -1396,13 +1796,29 @@
                 throw new Error("EMPTY_REPLY");
             }
 
+            const settleRemaining = 850 - (performance.now() - phaseStartedAt);
+            if (settleRemaining > 0) {
+                await waitMs(settleRemaining);
+            }
+
             thinkingRow.remove();
 
             const isGrounded = Boolean(decrypted.grounded);
-            const badge = isGrounded ? "🌐 ネット検索で確認済み" : "🎅 北極エルフ案内";
+            const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
+            let badge = "📖 検索なし・北極の知恵で回答";
+            if (isGrounded) {
+                badge = "🌐 ネット検索で回答";
+            } else if (resolvedIntent === "santa_thoughts") {
+                badge = "💌 想いに寄り添って回答";
+            } else if (resolvedIntent === "greeting") {
+                badge = "🎄 サンタからのご挨拶";
+            }
+
             appendMessageBubble(replyText, "bot", {
                 badge,
                 isGrounded,
+                isEmpathy: !isGrounded && resolvedIntent === "santa_thoughts",
+                isLocal: !isGrounded && resolvedIntent !== "santa_thoughts",
                 searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
                 isFallback: false,
             });
@@ -1412,6 +1828,10 @@
             });
         } catch (_err) {
             // 通信エラー時もエラー画面で止めずエルフの自然代替応答で継続
+            const settleRemaining = 650 - (performance.now() - phaseStartedAt);
+            if (settleRemaining > 0) {
+                await waitMs(settleRemaining);
+            }
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             appendMessageBubble(fallbackReply, "bot", {
@@ -1423,6 +1843,7 @@
                 parts: [{ text: fallbackReply }],
             });
         } finally {
+            clearTimeout(requestTimer);
             isSending = false;
             if (chatRefs) {
                 chatRefs.input.disabled = false;

@@ -880,6 +880,18 @@ body {
     color: var(--gold-bright);
 }
 
+.msg-tag--local {
+    background: linear-gradient(90deg, rgba(217, 119, 6, 0.2), rgba(16, 185, 129, 0.16));
+    border-color: rgba(253, 230, 138, 0.44);
+    color: #fef3c7;
+}
+
+.msg-tag--empathy {
+    background: linear-gradient(90deg, rgba(225, 29, 72, 0.24), rgba(232, 201, 135, 0.22));
+    border-color: rgba(251, 113, 133, 0.52);
+    color: #ffe4e6;
+}
+
 .search-queries-bar {
     margin-bottom: 10px;
     display: flex;
@@ -933,7 +945,7 @@ body {
 }
 
 /* =========================================================
-   5. サンタクロースのネット探索アニメーション（Thinking Scene）
+   5. サンタクロースの探索＆北極書庫アニメーション（Thinking Scene）
    ========================================================= */
 .thinking-bubble {
     display: flex;
@@ -948,16 +960,43 @@ body {
     box-shadow:
         0 14px 36px rgba(2, 6, 20, 0.38),
         0 0 24px rgba(232, 201, 135, 0.12);
+    transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
 }
 
-.santa-search-stage {
+.thinking-bubble--searching {
+    background: linear-gradient(135deg, rgba(12, 36, 70, 0.9), rgba(13, 23, 52, 0.92));
+    border-color: rgba(125, 211, 252, 0.5);
+    box-shadow:
+        0 14px 36px rgba(2, 6, 20, 0.4),
+        0 0 26px rgba(56, 189, 248, 0.16);
+}
+
+.thinking-bubble--searching .thinking-copy__title {
+    color: #bae6fd;
+}
+
+.thinking-bubble--local {
+    background: linear-gradient(135deg, rgba(46, 20, 38, 0.9), rgba(22, 18, 44, 0.92));
+    border-color: rgba(253, 186, 116, 0.52);
+    box-shadow:
+        0 14px 36px rgba(10, 4, 16, 0.44),
+        0 0 26px rgba(251, 191, 36, 0.16);
+}
+
+.thinking-bubble--local .thinking-copy__title {
+    color: #fde68a;
+}
+
+.santa-search-stage,
+.santa-book-stage {
     position: relative;
     width: 92px;
     height: 60px;
     flex-shrink: 0;
 }
 
-.santa-search-svg {
+.santa-search-svg,
+.santa-book-svg {
     width: 100%;
     height: 100%;
     overflow: visible;
@@ -984,6 +1023,63 @@ body {
 
 .search-spark--delay {
     animation-delay: 0.55s;
+}
+
+/* 検索なしモード（北極の書庫・羽ペン＆キャンドル灯） */
+.santa-reader {
+    transform-origin: 24px 38px;
+    animation: santa-nod 1.8s ease-in-out infinite alternate;
+}
+
+.santa-lantern-glow {
+    transform-origin: 76px 26px;
+    animation: lantern-flicker 1.6s ease-in-out infinite alternate;
+}
+
+.santa-quill {
+    transform-origin: 54px 36px;
+    animation: quill-write 1.35s ease-in-out infinite;
+}
+
+.santa-book-pages {
+    animation: page-shimmer 2.2s ease-in-out infinite alternate;
+}
+
+.book-spark {
+    animation: book-spark-rise 1.9s ease-out infinite;
+}
+
+.book-spark--delay {
+    animation-delay: 0.85s;
+}
+
+@keyframes santa-nod {
+    0% { transform: translate3d(0, 0, 0) rotate(-1.5deg); }
+    100% { transform: translate3d(0, -2px, 0) rotate(2.5deg); }
+}
+
+@keyframes lantern-flicker {
+    0% { opacity: 0.48; transform: scale(0.9); }
+    50% { opacity: 0.92; transform: scale(1.08); }
+    100% { opacity: 0.68; transform: scale(0.98); }
+}
+
+@keyframes quill-write {
+    0% { transform: translate3d(-3px, 1px, 0) rotate(-10deg); }
+    35% { transform: translate3d(3px, -2px, 0) rotate(4deg); }
+    70% { transform: translate3d(6px, 0, 0) rotate(11deg); }
+    100% { transform: translate3d(-3px, 1px, 0) rotate(-10deg); }
+}
+
+@keyframes page-shimmer {
+    0% { opacity: 0.86; }
+    100% { opacity: 1; }
+}
+
+@keyframes book-spark-rise {
+    0% { opacity: 0; transform: translate3d(0, 3px, 0) scale(0.6); }
+    45% { opacity: 1; transform: translate3d(2px, -3px, 0) scale(1.15); }
+    100% { opacity: 0; transform: translate3d(-2px, -8px, 0) scale(0.7); }
 }
 
 @keyframes santa-bob {
@@ -1249,7 +1345,8 @@ body {
         padding: 12px 13px;
     }
 
-    .santa-search-stage {
+    .santa-search-stage,
+    .santa-book-stage {
         width: 76px;
         height: 52px;
     }
@@ -1287,6 +1384,11 @@ body {
     .santa-magnifier,
     .cyber-globe-ring,
     .search-spark,
+    .santa-reader,
+    .santa-lantern-glow,
+    .santa-quill,
+    .santa-book-pages,
+    .book-spark,
     .aurora-dots span,
     .msg-row,
     .chat-workspace {
