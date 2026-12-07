@@ -8,6 +8,8 @@
     const MAX_INPUT_LENGTH = 200;
     const MAX_HISTORY_MESSAGES = 12; // API文脈送信用の直近6往復（ユーザー送信回数自体は無制限）
     const HKDF_INFO = "santa-vault-unlock-v1";
+    const RETRY_WINDOW_MS = 5_000;
+    const FIRST_ATTEMPT_TIMEOUT_MS = 11_000;
 
     // =========================================================================
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
@@ -1210,6 +1212,45 @@
         return svg;
     }
 
+    function buildPolarRelaySvg() {
+        const svg = createSvgElement("svg", {
+            class: "santa-relay-svg",
+            viewBox: "0 0 96 60",
+            fill: "none",
+            "aria-hidden": "true",
+        });
+
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "relay-wave relay-wave--outer",
+                d: "M24 27 A28 28 0 0 1 72 27",
+                stroke: "#FB923C",
+                "stroke-width": "2.2",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "relay-wave relay-wave--mid",
+                d: "M31 33 A20 20 0 0 1 65 33",
+                stroke: "#FDE68A",
+                "stroke-width": "2.4",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "relay-wave",
+                d: "M38 39 A12 12 0 0 1 58 39",
+                stroke: "#FFFBEB",
+                "stroke-width": "2.6",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(createSvgElement("circle", { cx: "48", cy: "46", r: "3.4", fill: "#FDBA74" }));
+        return svg;
+    }
+
     function appendMessageBubble(text, sender, meta = {}) {
         if (!chatRefs) return;
 
@@ -1273,18 +1314,44 @@
         body.textContent = text;
         bubble.appendChild(body);
 
+        if (sender === "bot" && meta.searchFooterText) {
+            const footer = document.createElement("div");
+            footer.className = `msg-search-footer ${meta.searchFooterClass || "msg-search-footer--local"}`;
+            footer.textContent = meta.searchFooterText;
+            bubble.appendChild(footer);
+        }
+
         row.appendChild(bubble);
         chatRefs.messages.appendChild(row);
         row.scrollIntoView({ behavior: "smooth", block: "end" });
     }
 
-    function setThinkingPhase(row, mode, isFallback, intent) {
+    function setThinkingPhase(row, mode, isFallback, intent, options = {}) {
         if (!row || !row._bubbleEl) return;
 
-        const normalizedMode = mode === "searching" ? "searching" : mode === "routing" ? "routing" : "local";
+        const normalizedMode =
+            mode === "searching"
+                ? "searching"
+                : mode === "routing"
+                ? "routing"
+                : mode === "retrying"
+                ? "retrying"
+                : "local";
         const modeChanged = row._currentMode !== normalizedMode;
         row._currentMode = normalizedMode;
         row._currentFallback = Boolean(isFallback);
+
+        if (normalizedMode === "retrying") {
+            const secs = Math.max(1, Math.ceil(Number(options.secondsLeft || 5)));
+            row._bubbleEl.className = "thinking-bubble thinking-bubble--retrying";
+            if (modeChanged) {
+                row._stageEl.className = "santa-relay-stage";
+                row._stageEl.replaceChildren(buildPolarRelaySvg());
+            }
+            row._titleEl.textContent = "通信が混み合っているか、電波が不安定です";
+            row._subTextEl.textContent = `Wi-Fi等への接続もご確認ください（あと ${secs} 秒間通信を試みています）`;
+            return;
+        }
 
         if (normalizedMode === "routing") {
             row._bubbleEl.className = "thinking-bubble thinking-bubble--routing";
@@ -1293,7 +1360,9 @@
                 row._stageEl.replaceChildren(buildPolarCompassSvg());
             }
             row._titleEl.textContent = "質問内容から検索が必要か自動識別中です...";
-            row._subTextEl.textContent = "検索枠を節約するため内容を解析しています";
+            row._subTextEl.textContent = options.slowNotice
+                ? "応答に時間がかかっています（Wi-Fi環境もご確認ください）"
+                : "検索枠を節約するため内容を解析しています";
             return;
         }
 
@@ -1304,7 +1373,9 @@
                 row._stageEl.replaceChildren(buildSantaSearchSvg());
             }
             row._titleEl.textContent = "サンタさんがネットの最新情報を探索中です...";
-            row._subTextEl.textContent = "世界の相場・最新ニュースをライブ検索中";
+            row._subTextEl.textContent = options.slowNotice
+                ? "検索に少し時間がかかっています（Wi-Fi環境もご確認ください）"
+                : "世界の相場・最新ニュースをライブ検索中";
             return;
         }
 
@@ -1317,6 +1388,9 @@
         if (isFallback) {
             row._titleEl.textContent = "検索回線が混雑中のため、検索なしモードで考え中です...";
             row._subTextEl.textContent = "北極の知恵と記憶をたどってお返事を作成中";
+        } else if (options.slowNotice) {
+            row._titleEl.textContent = "北極からのお返事を作成しています...";
+            row._subTextEl.textContent = "少し通信が混み合っています（Wi-Fi環境もご確認ください）";
         } else if (intent === "greeting") {
             row._titleEl.textContent = "サンタさんが笑顔でお返事を準備中です...";
             row._subTextEl.textContent = "北極の書斎から温かいご挨拶をお届けします";
@@ -1642,6 +1716,25 @@
     // =========================================================================
     // 7. Cloudflare Worker 認証＆暗号化チャット通信
     // =========================================================================
+    function waitWithOnlineWake(ms) {
+        return new Promise((resolve) => {
+            if (ms <= 0) {
+                resolve();
+                return;
+            }
+            const timer = setTimeout(() => {
+                window.removeEventListener("online", onOnline);
+                resolve();
+            }, ms);
+            function onOnline() {
+                clearTimeout(timer);
+                window.removeEventListener("online", onOnline);
+                resolve();
+            }
+            window.addEventListener("online", onOnline, { once: true });
+        });
+    }
+
     async function handleUnlock(event) {
         event.preventDefault();
         if (isUnlocking) return;
@@ -1659,27 +1752,98 @@
         const labelEl = unlockButton.querySelector(".unlock-button__label");
         if (labelEl) labelEl.textContent = "認証・復号中...";
 
+        const unlockOnce = async (timeoutMs) => {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort("UNLOCK_TIMEOUT"), timeoutMs);
+            try {
+                const response = await fetch(WORKER_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "unlock", password }),
+                    signal: ctrl.signal,
+                });
+                if (response.status === 401) {
+                    const err = new Error("パスワードが正しくありません。");
+                    err.retryable = false;
+                    throw err;
+                }
+                if (response.status === 403) {
+                    const err = new Error("許可されていない送信元からのアクセスです。");
+                    err.retryable = false;
+                    throw err;
+                }
+                if (response.status === 429) {
+                    const err = new Error("試行回数が上限に達しました。1分ほど待ってから再度お試しください。");
+                    err.retryable = false;
+                    throw err;
+                }
+                if (!response.ok) {
+                    const err = new Error("北極ゲートとの通信に失敗しました。しばらくしてからお試しください。");
+                    err.retryable = response.status >= 500;
+                    throw err;
+                }
+                return response.json();
+            } catch (err) {
+                if (err && typeof err === "object" && err.retryable === false) {
+                    throw err;
+                }
+                const netErr = new Error("通信が不安定です。Wi-Fi等の接続をご確認ください。");
+                netErr.retryable = true;
+                throw netErr;
+            } finally {
+                clearTimeout(timer);
+            }
+        };
+
         try {
-            const response = await fetch(WORKER_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action: "unlock", password }),
-            });
+            let data;
+            try {
+                if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                    const offlineErr = new Error("オフライン状態です。");
+                    offlineErr.retryable = true;
+                    throw offlineErr;
+                }
+                data = await unlockOnce(FIRST_ATTEMPT_TIMEOUT_MS);
+            } catch (firstErr) {
+                if (!firstErr?.retryable) {
+                    throw firstErr;
+                }
+                const deadline = Date.now() + RETRY_WINDOW_MS;
+                let recovered = null;
+                let countdownTimer = null;
+                const updateUnlockRetryUi = () => {
+                    const secs = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+                    if (labelEl) labelEl.textContent = `再接続中 (${secs}s)...`;
+                    authError.textContent = `通信が混み合っているか電波が不安定です。Wi-Fi等への接続をご確認のうえ、あと ${secs} 秒お待ちください...`;
+                    authError.hidden = false;
+                };
+                updateUnlockRetryUi();
+                countdownTimer = setInterval(updateUnlockRetryUi, 250);
+                try {
+                    while (Date.now() < deadline) {
+                        const waitStep = Math.min(1150, Math.max(150, deadline - Date.now()));
+                        await waitWithOnlineWake(waitStep);
+                        const rem = deadline - Date.now();
+                        if (rem <= 150) break;
+                        try {
+                            recovered = await unlockOnce(Math.min(2500, rem));
+                            break;
+                        } catch (retryErr) {
+                            if (!retryErr?.retryable) {
+                                throw retryErr;
+                            }
+                        }
+                    }
+                } finally {
+                    clearInterval(countdownTimer);
+                }
+                if (!recovered) {
+                    throw new Error("通信に接続できませんでした。Wi-Fiや電波状況をご確認のうえ再度お試しください。");
+                }
+                data = recovered;
+                authError.hidden = true;
+            }
 
-            if (response.status === 401) {
-                throw new Error("パスワードが正しくありません。");
-            }
-            if (response.status === 403) {
-                throw new Error("許可されていない送信元からのアクセスです。");
-            }
-            if (response.status === 429) {
-                throw new Error("試行回数が上限に達しました。1分ほど待ってから再度お試しください。");
-            }
-            if (!response.ok) {
-                throw new Error("北極ゲートとの通信に失敗しました。しばらくしてからお試しください。");
-            }
-
-            const data = await response.json();
             if (!data?.salt || !data?.iv || !data?.ciphertext) {
                 throw new Error("暗号化応答の形式が正しくありません。");
             }
@@ -1772,9 +1936,16 @@
         const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
         const switchPhaseWithDwell = async (nextMode, nextFallback) => {
-            const normalizedNext = nextMode === "searching" ? "searching" : nextMode === "routing" ? "routing" : "local";
+            const normalizedNext =
+                nextMode === "searching"
+                    ? "searching"
+                    : nextMode === "routing"
+                    ? "routing"
+                    : nextMode === "retrying"
+                    ? "retrying"
+                    : "local";
             if (normalizedNext !== activeMode) {
-                const minDwell = activeMode === "routing" ? 450 : 950;
+                const minDwell = activeMode === "routing" ? 450 : activeMode === "retrying" ? 200 : 950;
                 const elapsed = performance.now() - phaseStartedAt;
                 if (elapsed < minDwell) {
                     await waitMs(minDwell - elapsed);
@@ -1786,8 +1957,122 @@
             thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
         };
 
-        const controller = new AbortController();
-        const requestTimer = setTimeout(() => controller.abort("CLIENT_TIMEOUT"), 28_000);
+        const runSingleChatAttempt = async (encryptedPayload, timeoutMs, enableSlowNotice) => {
+            const attemptCtrl = new AbortController();
+            const attemptTimer = setTimeout(() => attemptCtrl.abort("CLIENT_TIMEOUT"), timeoutMs);
+            const slowTimer = enableSlowNotice
+                ? setTimeout(() => {
+                      if (activeMode !== "retrying") {
+                          setThinkingPhase(thinkingRow, activeMode, false, judgment.intent, { slowNotice: true });
+                      }
+                  }, 4_500)
+                : null;
+
+            try {
+                const response = await fetch(WORKER_URL, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${authSession.token}`,
+                    },
+                    body: JSON.stringify({
+                        action: "chat",
+                        iv: encryptedPayload.iv,
+                        ciphertext: encryptedPayload.ciphertext,
+                    }),
+                    signal: attemptCtrl.signal,
+                });
+
+                if (response.status === 401) {
+                    const authErr = new Error("AUTH_EXPIRED");
+                    authErr.code = "AUTH_EXPIRED";
+                    authErr.retryable = false;
+                    throw authErr;
+                }
+                if (response.status === 400 || response.status === 403) {
+                    const badErr = new Error(`HTTP_${response.status}`);
+                    badErr.retryable = false;
+                    throw badErr;
+                }
+                if (!response.ok) {
+                    const srvErr = new Error(`HTTP_${response.status}`);
+                    srvErr.retryable = true;
+                    throw srvErr;
+                }
+
+                let finalResult = null;
+                const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+
+                if (contentType.includes("application/x-ndjson") && response.body) {
+                    const reader = response.body.getReader();
+                    const decoder = new TextDecoder();
+                    let buffer = "";
+
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        buffer += decoder.decode(value, { stream: true });
+
+                        let newlineIndex;
+                        while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+                            const line = buffer.slice(0, newlineIndex).trim();
+                            buffer = buffer.slice(newlineIndex + 1);
+                            if (!line) continue;
+
+                            const evt = JSON.parse(line);
+                            if (evt?.type === "phase") {
+                                await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
+                            } else if (evt?.type === "result") {
+                                finalResult = evt;
+                            }
+                        }
+                    }
+
+                    const tail = buffer.trim();
+                    if (tail) {
+                        const evt = JSON.parse(tail);
+                        if (evt?.type === "phase") {
+                            await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
+                        } else if (evt?.type === "result") {
+                            finalResult = evt;
+                        }
+                    }
+                } else {
+                    finalResult = await response.json();
+                }
+
+                if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
+                    const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
+                    badPayloadErr.retryable = Boolean(finalResult?.ok === false && (!finalResult.status || finalResult.status >= 500 || finalResult.status === 429));
+                    throw badPayloadErr;
+                }
+
+                const decrypted = await decryptJsonPayload(
+                    authSession.aesKey,
+                    finalResult.iv,
+                    finalResult.ciphertext
+                );
+
+                const replyText = String(decrypted?.reply || "").trim();
+                if (!replyText) {
+                    const emptyErr = new Error("EMPTY_REPLY");
+                    emptyErr.retryable = true;
+                    throw emptyErr;
+                }
+
+                return { decrypted, replyText };
+            } catch (err) {
+                if (err && typeof err === "object" && err.retryable === false) {
+                    throw err;
+                }
+                const retryErr = err instanceof Error ? err : new Error("RETRYABLE_NETWORK_ERROR");
+                retryErr.retryable = true;
+                throw retryErr;
+            } finally {
+                clearTimeout(attemptTimer);
+                if (slowTimer) clearTimeout(slowTimer);
+            }
+        };
 
         try {
             const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
@@ -1795,94 +2080,72 @@
                 judgment,
             });
 
-            const response = await fetch(WORKER_URL, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${authSession.token}`,
-                },
-                body: JSON.stringify({
-                    action: "chat",
-                    iv: encryptedPayload.iv,
-                    ciphertext: encryptedPayload.ciphertext,
-                }),
-                signal: controller.signal,
-            });
+            let resultBundle = null;
+            try {
+                if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                    const offlineErr = new Error("OFFLINE");
+                    offlineErr.retryable = true;
+                    throw offlineErr;
+                }
+                resultBundle = await runSingleChatAttempt(encryptedPayload, FIRST_ATTEMPT_TIMEOUT_MS, true);
+            } catch (firstErr) {
+                if (!firstErr?.retryable) {
+                    throw firstErr;
+                }
 
-            if (response.status === 401) {
-                thinkingRow.remove();
-                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
-                return;
-            }
+                // エラー・電波不安定・混雑時は Wi-Fi 接続確認を促しつつ5秒間再接続を試行
+                const retryDeadline = Date.now() + RETRY_WINDOW_MS;
+                activeMode = "retrying";
+                phaseStartedAt = performance.now();
 
-            if (!response.ok) {
-                throw new Error(`HTTP_${response.status}`);
-            }
+                const refreshRetryCountdown = () => {
+                    const secondsLeft = Math.max(1, Math.ceil((retryDeadline - Date.now()) / 1000));
+                    setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, { secondsLeft });
+                };
+                refreshRetryCountdown();
+                thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
 
-            let finalResult = null;
-            const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+                const countdownInterval = setInterval(refreshRetryCountdown, 250);
+                try {
+                    while (Date.now() < retryDeadline) {
+                        const waitStep = Math.min(1150, Math.max(150, retryDeadline - Date.now()));
+                        await waitWithOnlineWake(waitStep);
+                        const remainingMs = retryDeadline - Date.now();
+                        if (remainingMs <= 150) break;
 
-            if (contentType.includes("application/x-ndjson") && response.body) {
-                const reader = response.body.getReader();
-                const decoder = new TextDecoder();
-                let buffer = "";
-
-                while (true) {
-                    const { value, done } = await reader.read();
-                    if (done) break;
-                    buffer += decoder.decode(value, { stream: true });
-
-                    let newlineIndex;
-                    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-                        const line = buffer.slice(0, newlineIndex).trim();
-                        buffer = buffer.slice(newlineIndex + 1);
-                        if (!line) continue;
-
-                        const evt = JSON.parse(line);
-                        if (evt?.type === "phase") {
-                            await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
-                        } else if (evt?.type === "result") {
-                            finalResult = evt;
+                        try {
+                            resultBundle = await runSingleChatAttempt(
+                                encryptedPayload,
+                                Math.max(900, Math.min(2600, remainingMs)),
+                                false
+                            );
+                            break;
+                        } catch (retryErr) {
+                            if (!retryErr?.retryable) {
+                                throw retryErr;
+                            }
                         }
                     }
+                } finally {
+                    clearInterval(countdownInterval);
                 }
 
-                const tail = buffer.trim();
-                if (tail) {
-                    const evt = JSON.parse(tail);
-                    if (evt?.type === "phase") {
-                        await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
-                    } else if (evt?.type === "result") {
-                        finalResult = evt;
-                    }
+                if (!resultBundle) {
+                    throw firstErr;
                 }
-            } else {
-                finalResult = await response.json();
             }
 
-            if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
-                throw new Error("INVALID_ENCRYPTED_RESPONSE");
-            }
-
-            const decrypted = await decryptJsonPayload(
-                authSession.aesKey,
-                finalResult.iv,
-                finalResult.ciphertext
-            );
-
-            const replyText = String(decrypted?.reply || "").trim();
-            if (!replyText) {
-                throw new Error("EMPTY_REPLY");
-            }
+            const { decrypted, replyText } = resultBundle;
 
             const settleRemaining = 850 - (performance.now() - phaseStartedAt);
-            if (settleRemaining > 0) {
+            if (settleRemaining > 0 && activeMode !== "retrying") {
                 await waitMs(settleRemaining);
             }
 
             thinkingRow.remove();
 
             const isGrounded = Boolean(decrypted.grounded);
+            const searchAttempted = Boolean(decrypted.searchAttempted);
             const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
             let badge = "📖 検索なし・北極の知恵で回答";
             if (isGrounded) {
@@ -1893,28 +2156,43 @@
                 badge = "🎄 サンタからのご挨拶";
             }
 
+            let searchFooterText = "📖 ネット検索：していません（検索API未消費・AIのみで回答）";
+            let searchFooterClass = "msg-search-footer--local";
+            if (isGrounded) {
+                searchFooterText = "🌐 ネット検索：実施しました（最新情報をもとに回答）";
+                searchFooterClass = "msg-search-footer--used";
+            } else if (searchAttempted) {
+                searchFooterText = "🔎 ネット検索：試行しましたが上限・混雑のため検索なしで回答";
+                searchFooterClass = "msg-search-footer--attempted";
+            }
+
             appendMessageBubble(replyText, "bot", {
                 badge,
                 isGrounded,
                 isEmpathy: !isGrounded && resolvedIntent === "santa_thoughts",
                 isLocal: !isGrounded && resolvedIntent !== "santa_thoughts",
                 searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
+                searchFooterText,
+                searchFooterClass,
                 isFallback: false,
             });
             chatHistory.push({
                 role: "model",
                 parts: [{ text: replyText }],
             });
-        } catch (_err) {
-            // 通信エラー時もエラー画面で止めずエルフの自然代替応答で継続
-            const settleRemaining = 650 - (performance.now() - phaseStartedAt);
-            if (settleRemaining > 0) {
-                await waitMs(settleRemaining);
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                thinkingRow.remove();
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                return;
             }
+            // 5秒間の再通信でも回復しなかった場合はエルフ予備回線で会話継続
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "🎁 エルフ予備回線",
+                searchFooterText: "📡 ネット検索：未実施（5秒再試行後も接続不可・オフライン代替応答）",
+                searchFooterClass: "msg-search-footer--offline",
                 isFallback: true,
             });
             chatHistory.push({
@@ -1922,7 +2200,6 @@
                 parts: [{ text: fallbackReply }],
             });
         } finally {
-            clearTimeout(requestTimer);
             isSending = false;
             if (chatRefs) {
                 chatRefs.input.disabled = false;
