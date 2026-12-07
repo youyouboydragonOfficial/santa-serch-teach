@@ -23,6 +23,7 @@
     };
     let isUnlocking = false;
     let isSending = false;
+    let webSearchEnabled = true;
     let triggerChristmasSparkleBurst = null;
 
     // 認証ゲート要素
@@ -1413,6 +1414,9 @@
                 refreshBtn.textContent = "最新の情報を調べ直しています…";
                 if (chatRefs) {
                     chatRefs.sendButton.disabled = true;
+                    if (chatRefs.searchToggleButton) {
+                        chatRefs.searchToggleButton.disabled = true;
+                    }
                 }
 
                 try {
@@ -1625,6 +1629,50 @@
         return row;
     }
 
+    function hasExplicitNoSearchDirective(text) {
+        const raw = String(text || "").trim();
+        if (!raw) return false;
+
+        const normalized = raw.normalize("NFKC");
+        const jaDirective =
+            /(?:ネット|ウェブ|web|インターネット|google|グーグル)?\s*検索\s*(?:は|を|など|なんか|とか)?\s*(?:し\s*ない|し\s*なくて(?:も)?(?:いい|よい|大丈夫|結構)|せ\s*ず|なし|不要|オフ|off|やめ|止め|切っ|使い?ません|使わ(?:ず|ない)|省いて|省略|スキップ|いり?ません|要ら?ない)/i;
+        const jaLookUpDirective =
+            /(?:ネット|ウェブ|web|グーグル|検索|外部)\s*(?:で|を|は)?\s*(?:調べ\s*(?:ない|ず|なくて(?:も)?(?:いい|よい|大丈夫))|ググら\s*(?:ない|ず)|見\s*(?:ない|ず)|使わ\s*(?:ない|ず))/i;
+        const jaStandaloneLookUp =
+            /(?:^|[\s、。,.!?！？])(?:調べ\s*(?:ないで|ずに|なくて(?:も)?(?:いい|よい|大丈夫))|ググら\s*(?:ないで|ずに))/;
+        const jaMemoryOnly =
+            /(?:AI|サンタ(?:さん)?|あなた|自分|頭|記憶)\s*の\s*(?:知識|頭|記憶|考え|想像)\s*(?:だけ|のみ)\s*(?:で|に)/i;
+        const enDirective =
+            /\b(?:do\s*not|don'?t|no|without|skip)\s+(?:use\s+|run\s+|do\s+)?(?:web\s+|google\s+|online\s+|internet\s+)?search(?:ing)?\b|\bwithout\s+browsing\b|\bfrom\s+(?:memory|knowledge)\s+only\b/i;
+
+        return (
+            jaDirective.test(normalized) ||
+            jaLookUpDirective.test(normalized) ||
+            jaStandaloneLookUp.test(normalized) ||
+            jaMemoryOnly.test(normalized) ||
+            enDirective.test(normalized)
+        );
+    }
+
+    function updateSearchToggleUi() {
+        if (!chatRefs?.searchToggleButton) return;
+        const btn = chatRefs.searchToggleButton;
+        btn.classList.toggle("search-toggle-btn--on", webSearchEnabled);
+        btn.setAttribute("aria-checked", String(webSearchEnabled));
+        btn.setAttribute(
+            "aria-label",
+            webSearchEnabled ? "ネット検索 ON（クリックでOFF）" : "ネット検索 OFF（クリックでON）"
+        );
+        btn.title = webSearchEnabled
+            ? "質問に応じて自動でネット検索（検索不要の指示がある時は自動スキップ）"
+            : "ネット検索をOFFにして通常AIのみで回答（検索APIを消費しません）";
+        if (chatRefs.searchToggleLabel) {
+            chatRefs.searchToggleLabel.textContent = webSearchEnabled
+                ? "🌐 ネット検索: ON"
+                : "⏸️ ネット検索: OFF";
+        }
+    }
+
     function updateCounterAndButton() {
         if (!chatRefs) return;
         const len = chatRefs.input.value.length;
@@ -1640,6 +1688,9 @@
 
         const trimmed = chatRefs.input.value.trim();
         chatRefs.sendButton.disabled = isSending || trimmed.length === 0 || len > MAX_INPUT_LENGTH;
+        if (chatRefs.searchToggleButton) {
+            chatRefs.searchToggleButton.disabled = isSending;
+        }
     }
 
     function autoResizeTextarea() {
@@ -1657,6 +1708,7 @@
         chatMount.replaceChildren();
         chatHistory = [];
         santaThoughtNotes = [];
+        webSearchEnabled = true;
 
         const workspace = document.createElement("div");
         workspace.className = "chat-workspace";
@@ -1808,16 +1860,40 @@
         const metaRow = document.createElement("div");
         metaRow.className = "composer-meta";
 
+        const metaLeft = document.createElement("div");
+        metaLeft.className = "composer-meta__left";
+
+        const searchToggleBtn = document.createElement("button");
+        searchToggleBtn.type = "button";
+        searchToggleBtn.id = "search-toggle-btn";
+        searchToggleBtn.className = "search-toggle-btn search-toggle-btn--on";
+        searchToggleBtn.setAttribute("role", "switch");
+        searchToggleBtn.setAttribute("aria-checked", "true");
+
+        const searchToggleDot = document.createElement("span");
+        searchToggleDot.className = "search-toggle-btn__dot";
+        searchToggleDot.setAttribute("aria-hidden", "true");
+
+        const searchToggleLabel = document.createElement("span");
+        searchToggleLabel.className = "search-toggle-btn__label";
+        searchToggleLabel.textContent = "🌐 ネット検索: ON";
+
+        searchToggleBtn.appendChild(searchToggleDot);
+        searchToggleBtn.appendChild(searchToggleLabel);
+
         const hint = document.createElement("span");
         hint.className = "composer-meta__hint";
         hint.textContent = "メモリ内履歴のみ（リロードで完全消去）";
+
+        metaLeft.appendChild(searchToggleBtn);
+        metaLeft.appendChild(hint);
 
         const counter = document.createElement("span");
         counter.id = "char-counter";
         counter.className = "char-counter";
         counter.textContent = `残り ${MAX_INPUT_LENGTH} 文字`;
 
-        metaRow.appendChild(hint);
+        metaRow.appendChild(metaLeft);
         metaRow.appendChild(counter);
 
         composer.appendChild(composerBox);
@@ -1834,7 +1910,17 @@
             input: textarea,
             sendButton: sendBtn,
             counter,
+            searchToggleButton: searchToggleBtn,
+            searchToggleLabel,
         };
+
+        updateSearchToggleUi();
+
+        searchToggleBtn.addEventListener("click", () => {
+            if (isSending) return;
+            webSearchEnabled = !webSearchEnabled;
+            updateSearchToggleUi();
+        });
 
         textarea.addEventListener("input", () => {
             autoResizeTextarea();
@@ -1868,6 +1954,7 @@
         santaThoughtNotes = [];
         authSession = { token: null, aesKey: null };
         isSending = false;
+        webSearchEnabled = true;
         chatRefs = null;
         chatMount.replaceChildren();
         chatMount.hidden = true;
@@ -2228,7 +2315,11 @@
             /最新|今年|現在|いま|価格|値段|いくら|相場|発売|ランキング|人気|在庫|天気|ニュース|norad|フライト|レーダー|追跡|トラッカー|どこ|位置|場所|調べ|検索|price|cost|latest|current|today|where|track|flight|news|search/i.test(
                 rawText
             );
+        const explicitNoSearch = hasExplicitNoSearchDirective(rawText);
+        const searchEnabledForSend = webSearchEnabled;
         const needsRouting =
+            searchEnabledForSend &&
+            !explicitNoSearch &&
             judgment.intent !== "greeting" &&
             !(judgment.intent === "santa_thoughts" && !hardLiveCue) &&
             ((judgment.category !== "一般質問" && !isSimpleToy) ||
@@ -2284,6 +2375,7 @@
             const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                 history: recentHistory,
                 judgment,
+                searchEnabled: searchEnabledForSend,
             });
 
             let resultBundle = null;
@@ -2339,6 +2431,7 @@
             const isGrounded = Boolean(decrypted.grounded);
             const isFromCache = Boolean(decrypted.fromCache);
             const searchAttempted = Boolean(decrypted.searchAttempted);
+            const searchDisabledReason = String(decrypted.searchDisabledReason || "");
             const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
             let badge = "📖 検索なし・北極の知恵で回答";
             if (isFromCache) {
@@ -2362,6 +2455,10 @@
             } else if (searchAttempted) {
                 searchFooterText = "🔎 ネット検索：試行しましたが上限・混雑のため検索なしで回答";
                 searchFooterClass = "msg-search-footer--attempted";
+            } else if (searchDisabledReason === "toggle_off") {
+                searchFooterText = "⏸️ ネット検索：OFF設定（検索API未消費・AIのみで回答）";
+            } else if (searchDisabledReason === "user_directive") {
+                searchFooterText = "🙅 ネット検索：ご指示により検索せずAIのみで回答";
             }
 
             chatHistory.push({
@@ -2403,7 +2500,9 @@
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "🎁 エルフ予備回線",
                 searchFooterText: isRateLimited
-                    ? "🔎 ネット検索・API上限：無料枠上限のため予備回線（AI検索なし）で応答"
+                    ? searchEnabledForSend
+                        ? "🔎 ネット検索・API上限：上限のため予備回線（検索OFFスイッチで消費節約も可能）で応答"
+                        : "⏳ API上限：ただいま混雑・上限のため予備回線（AI検索なし）で応答"
                     : isUpstreamBusy
                     ? "🕯️ ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
                     : "📡 ネット検索：未実施（5秒後の再試行でも接続不可・オフライン代替応答）",
