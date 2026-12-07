@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>サンタさんの秘密チャット | クリスマス特化型検索AI</title>
+    <meta name="description" content="聖夜の北極から、サンタクロースの追跡情報やクリスマスの魔法、プレゼントの調達状況をお届けするクリスマス特化型検索AIです。">
+    <meta name="theme-color" content="#050b1a">
+    <meta property="og:title" content="サンタさんの秘密チャット | クリスマス特化型検索AI">
+    <meta property="og:description" content="聖夜の北極回線でつながる、クリスマス特化型検索AI。">
+    <meta property="og:type" content="website">
+    <link rel="canonical" href="https://youyouboydragonofficial.github.io/santa-serch-teach/">
+    <!-- Google Search Console のHTMLタグ認証を使う場合は、以下に verification メタタグを追加してください -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 聖夜の北極・オーロラ＆星降る夜空レイヤー -->
+    <div class="sky-backdrop" aria-hidden="true">
+        <div class="stars-layer stars-layer--far"></div>
+        <div class="stars-layer stars-layer--near"></div>
+        <div class="aurora-layer">
+            <div class="aurora-curtain aurora-curtain--one"></div>
+            <div class="aurora-curtain aurora-curtain--two"></div>
+            <div class="aurora-curtain aurora-curtain--three"></div>
+        </div>
+        <div class="horizon-glow"></div>
+    </div>
+
+    <!-- 60fps 立体雪・星屑パーティクル Canvas -->
+    <canvas id="winter-canvas" aria-hidden="true"></canvas>
+
+    <!-- メインアプリビューポート -->
+    <div class="app-viewport">
+        <main class="polar-shell" id="polar-shell" data-locked="true">
+            <!-- アクセス認証ゲート（パスワード入力前はチャットUIを展開しない） -->
+            <section class="auth-gate" id="auth-gate" aria-labelledby="vault-title">
+                <div class="vault-crest" aria-hidden="true">
+                    <div class="vault-crest__ring"></div>
+                    <svg class="vault-crest__star" viewBox="0 0 48 48" fill="none">
+                        <path d="M24 3L27.9 18.1L43 22L27.9 25.9L24 41L20.1 25.9L5 22L20.1 18.1L24 3Z" fill="url(#goldGrad)"/>
+                        <circle cx="24" cy="22" r="4" fill="#FFF8E7"/>
+                        <defs>
+                            <linearGradient id="goldGrad" x1="5" y1="3" x2="43" y2="41" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FFF2CC"/>
+                                <stop offset="0.5" stop-color="#E8C987"/>
+                                <stop offset="1" stop-color="#B9893C"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+
+                <div class="vault-badge">
+                    <span class="vault-badge__dot" aria-hidden="true"></span>
+                    <span>POLAR VAULT • CLOUDFLARE PROTECTED</span>
+                </div>
+
+                <h1 class="vault-title" id="vault-title">サンタさんの秘密チャット</h1>
+                <p class="vault-subtitle">North Pole Intelligence &amp; Gift Logistics AI</p>
+                <p class="vault-desc">
+                    この秘密通信回線は Cloudflare による認証と AES-256-GCM 暗号化で保護されています。<br>
+                    利用するにはアクセスパスワードを入力してください。
+                </p>
+
+                <form id="unlock-form" class="unlock-form" autocomplete="off">
+                    <label class="sr-only" for="vault-password">アクセスパスワード</label>
+                    <div class="password-field">
+                        <input
+                            id="vault-password"
+                            name="vault-password"
+                            type="password"
+                            class="password-input"
+                            placeholder="アクセスパスワードを入力..."
+                            autocomplete="current-password"
+                            required
+                        >
+                        <button
+                            type="button"
+                            id="toggle-password"
+                            class="password-toggle"
+                            aria-label="パスワードを表示"
+                            aria-pressed="false"
+                        >
+                            <svg class="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/>
+                                <circle cx="12" cy="12" r="3"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <button type="submit" id="unlock-button" class="unlock-button">
+                        <span class="unlock-button__label">北極回線を開く</span>
+                        <svg class="unlock-button__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M5 12h14"/>
+                            <path d="M13 6l6 6-6 6"/>
+                        </svg>
+                    </button>
+
+                    <p id="auth-error" class="auth-error" role="alert" hidden></p>
+                </form>
+
+                <footer class="vault-footer">
+                    <span>End-to-End AES-GCM Session</span>
+                    <span aria-hidden="true">•</span>
+                    <span>Memory-Only History</span>
+                </footer>
+            </section>
+
+            <!-- 認証成功＆復号後にメモリ上で動的にマウントされるチャット領域 -->
+            <section class="chat-mount" id="chat-mount" aria-label="チャットワークスペース" hidden></section>
+        </main>
+    </div>
+
+    <script src="app.js" defer></script>
+</body>
+</html>
