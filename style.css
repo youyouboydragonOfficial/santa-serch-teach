@@ -346,11 +346,18 @@ body {
 .holly-corner {
     position: absolute;
     top: 12px;
-    width: 58px;
-    height: 58px;
+    width: 56px;
+    height: 56px;
     pointer-events: none;
     z-index: 3;
     opacity: 0.85;
+}
+
+.polar-shell[data-locked="false"] .holly-corner {
+    top: 4px;
+    width: 36px;
+    height: 36px;
+    opacity: 0.78;
 }
 
 .holly-corner--left {
@@ -615,7 +622,7 @@ body {
 
 .chat-header {
     flex-shrink: 0;
-    padding: 10px 22px 15px;
+    padding: 14px 34px 15px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -666,15 +673,19 @@ body {
     margin-top: 3px;
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 7px;
     font-size: 0.74rem;
     color: var(--gold-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .status-dot {
     width: 7px;
     height: 7px;
+    flex-shrink: 0;
     border-radius: 50%;
     background: #34d399;
     box-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
@@ -1159,8 +1170,17 @@ body {
     }
 
     .chat-header {
-        padding: 8px 14px 12px;
+        padding: 10px 18px 12px;
         gap: 10px;
+    }
+
+    .chat-header__meta {
+        font-size: 0.69rem;
+        gap: 5px;
+    }
+
+    .meta-suffix {
+        display: none;
     }
 
     .chat-header__emblem {

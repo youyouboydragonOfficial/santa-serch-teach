@@ -37,7 +37,7 @@
     // =========================================================================
     // 0. クリスマスカウントダウン算出
     // =========================================================================
-    function getChristmasStatusLabel() {
+    function getChristmasCountdownParts() {
         const now = new Date();
         const year = now.getFullYear();
         const todayStart = new Date(year, now.getMonth(), now.getDate());
@@ -45,15 +45,20 @@
         const xmas = new Date(year, 11, 25);
 
         if (todayStart.getTime() === eve.getTime()) {
-            return "今夜はクリスマスイブ！サンタさん出動準備中";
+            return { main: "今夜はクリスマスイブ！サンタ出動準備中", suffix: " • 北極指令室" };
         }
         if (todayStart.getTime() === xmas.getTime()) {
-            return "メリークリスマス！世界中の空へプレゼント配達中";
+            return { main: "メリークリスマス！サンタさん配達中", suffix: " • 北極指令室" };
         }
 
         const nextEve = todayStart > xmas ? new Date(year + 1, 11, 24) : eve;
         const daysLeft = Math.round((nextEve.getTime() - todayStart.getTime()) / 86_400_000);
-        return `クリスマスイブまであと ${daysLeft} 日 • 北極指令室`;
+        return { main: `クリスマスイブまであと ${daysLeft} 日`, suffix: " • 北極指令室" };
+    }
+
+    function getChristmasStatusLabel() {
+        const parts = getChristmasCountdownParts();
+        return `${parts.main}${parts.suffix}`;
     }
 
     // =========================================================================
@@ -877,10 +882,15 @@
         const statusDot = document.createElement("span");
         statusDot.className = "status-dot";
         statusDot.setAttribute("aria-hidden", "true");
-        const statusText = document.createElement("span");
-        statusText.textContent = getChristmasStatusLabel();
+        const countdownParts = getChristmasCountdownParts();
+        const statusMain = document.createElement("span");
+        statusMain.textContent = countdownParts.main;
+        const statusSuffix = document.createElement("span");
+        statusSuffix.className = "meta-suffix";
+        statusSuffix.textContent = countdownParts.suffix;
         metaEl.appendChild(statusDot);
-        metaEl.appendChild(statusText);
+        metaEl.appendChild(statusMain);
+        metaEl.appendChild(statusSuffix);
 
         titles.appendChild(titleEl);
         titles.appendChild(metaEl);
