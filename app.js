@@ -1155,6 +1155,61 @@
         return svg;
     }
 
+    function buildPolarCompassSvg() {
+        const svg = createSvgElement("svg", {
+            class: "santa-compass-svg",
+            viewBox: "0 0 96 60",
+            fill: "none",
+            "aria-hidden": "true",
+        });
+
+        svg.appendChild(
+            createSvgElement("circle", {
+                cx: "48",
+                cy: "30",
+                r: "21",
+                fill: "rgba(16, 185, 129, 0.12)",
+                stroke: "rgba(110, 231, 183, 0.55)",
+                "stroke-width": "1.6",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("circle", {
+                cx: "48",
+                cy: "30",
+                r: "14.5",
+                stroke: "rgba(253, 230, 138, 0.45)",
+                "stroke-width": "1",
+                "stroke-dasharray": "3 3",
+            })
+        );
+        // 方位の星ポイント
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M48 7 L50.2 14 L48 16 L45.8 14 Z M48 53 L50.2 46 L48 44 L45.8 46 Z M25 30 L32 27.8 L34 30 L32 32.2 Z M71 30 L64 27.8 L62 30 L64 32.2 Z",
+                fill: "#A7F3D0",
+            })
+        );
+
+        const needle = createSvgElement("g", { class: "compass-needle" });
+        needle.appendChild(
+            createSvgElement("path", {
+                d: "M48 15 L52 30 L48 33 L44 30 Z",
+                fill: "#FDE68A",
+            })
+        );
+        needle.appendChild(
+            createSvgElement("path", {
+                d: "M48 45 L51.5 30 L48 28 L44.5 30 Z",
+                fill: "#E11D48",
+            })
+        );
+        needle.appendChild(createSvgElement("circle", { cx: "48", cy: "30", r: "2.4", fill: "#FFFBEB" }));
+        svg.appendChild(needle);
+
+        return svg;
+    }
+
     function appendMessageBubble(text, sender, meta = {}) {
         if (!chatRefs) return;
 
@@ -1226,10 +1281,21 @@
     function setThinkingPhase(row, mode, isFallback, intent) {
         if (!row || !row._bubbleEl) return;
 
-        const normalizedMode = mode === "searching" ? "searching" : "local";
+        const normalizedMode = mode === "searching" ? "searching" : mode === "routing" ? "routing" : "local";
         const modeChanged = row._currentMode !== normalizedMode;
         row._currentMode = normalizedMode;
         row._currentFallback = Boolean(isFallback);
+
+        if (normalizedMode === "routing") {
+            row._bubbleEl.className = "thinking-bubble thinking-bubble--routing";
+            if (modeChanged) {
+                row._stageEl.className = "santa-compass-stage";
+                row._stageEl.replaceChildren(buildPolarCompassSvg());
+            }
+            row._titleEl.textContent = "質問内容から検索が必要か自動識別中です...";
+            row._subTextEl.textContent = "検索枠を節約するため内容を解析しています";
+            return;
+        }
 
         if (normalizedMode === "searching") {
             row._bubbleEl.className = "thinking-bubble thinking-bubble--searching";
@@ -1678,12 +1744,24 @@
         };
         recordUserThoughtInMemory(rawText, dialogContext);
 
-        const searchLikelyCue =
-            judgment.category !== "一般質問" ||
+        const isSimpleToy =
+            judgment.category === "一般的なおもちゃ" || judgment.category === "比較的安価なプレゼント";
+        const hardLiveCue =
+            /価格|値段|いくら|相場|発売|在庫|最新|今年|現在|今どこ|ランキング|ニュース|天気|price|cost|latest|stock|release/i.test(
+                rawText
+            );
+        const anyLiveCue =
             /最新|今年|現在|いま|価格|値段|いくら|相場|発売|ランキング|人気|在庫|天気|ニュース|norad|フライト|レーダー|追跡|トラッカー|どこ|位置|場所|調べ|検索|price|cost|latest|current|today|where|track|flight|news|search/i.test(
                 rawText
             );
-        const initialMode = searchLikelyCue && judgment.intent !== "greeting" ? "searching" : "local";
+        const needsRouting =
+            judgment.intent !== "greeting" &&
+            !(judgment.intent === "santa_thoughts" && !hardLiveCue) &&
+            ((judgment.category !== "一般質問" && !isSimpleToy) ||
+                (isSimpleToy && hardLiveCue) ||
+                (judgment.category === "一般質問" && anyLiveCue));
+
+        const initialMode = needsRouting ? "routing" : "local";
 
         const thinkingRow = createThinkingElement(initialMode, judgment.intent);
         chatRefs.messages.appendChild(thinkingRow);
@@ -1694,11 +1772,12 @@
         const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
         const switchPhaseWithDwell = async (nextMode, nextFallback) => {
-            const normalizedNext = nextMode === "searching" ? "searching" : "local";
+            const normalizedNext = nextMode === "searching" ? "searching" : nextMode === "routing" ? "routing" : "local";
             if (normalizedNext !== activeMode) {
+                const minDwell = activeMode === "routing" ? 450 : 950;
                 const elapsed = performance.now() - phaseStartedAt;
-                if (elapsed < 950) {
-                    await waitMs(950 - elapsed);
+                if (elapsed < minDwell) {
+                    await waitMs(minDwell - elapsed);
                 }
                 phaseStartedAt = performance.now();
                 activeMode = normalizedNext;

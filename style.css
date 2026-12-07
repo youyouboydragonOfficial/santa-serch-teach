@@ -975,6 +975,18 @@ body {
     color: #bae6fd;
 }
 
+.thinking-bubble--routing {
+    background: linear-gradient(135deg, rgba(16, 44, 58, 0.9), rgba(14, 24, 48, 0.92));
+    border-color: rgba(110, 231, 183, 0.48);
+    box-shadow:
+        0 14px 36px rgba(2, 6, 20, 0.4),
+        0 0 24px rgba(16, 185, 129, 0.14);
+}
+
+.thinking-bubble--routing .thinking-copy__title {
+    color: #a7f3d0;
+}
+
 .thinking-bubble--local {
     background: linear-gradient(135deg, rgba(46, 20, 38, 0.9), rgba(22, 18, 44, 0.92));
     border-color: rgba(253, 186, 116, 0.52);
@@ -988,7 +1000,8 @@ body {
 }
 
 .santa-search-stage,
-.santa-book-stage {
+.santa-book-stage,
+.santa-compass-stage {
     position: relative;
     width: 92px;
     height: 60px;
@@ -996,10 +1009,21 @@ body {
 }
 
 .santa-search-svg,
-.santa-book-svg {
+.santa-book-svg,
+.santa-compass-svg {
     width: 100%;
     height: 100%;
     overflow: visible;
+}
+
+.compass-needle {
+    transform-origin: 48px 30px;
+    animation: compass-sweep 1.5s ease-in-out infinite alternate;
+}
+
+@keyframes compass-sweep {
+    0% { transform: rotate(-28deg); }
+    100% { transform: rotate(28deg); }
 }
 
 .santa-actor {
@@ -1346,7 +1370,8 @@ body {
     }
 
     .santa-search-stage,
-    .santa-book-stage {
+    .santa-book-stage,
+    .santa-compass-stage {
         width: 76px;
         height: 52px;
     }
@@ -1389,6 +1414,7 @@ body {
     .santa-quill,
     .santa-book-pages,
     .book-spark,
+    .compass-needle,
     .aurora-dots span,
     .msg-row,
     .chat-workspace {
