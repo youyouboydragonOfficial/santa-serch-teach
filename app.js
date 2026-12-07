@@ -11,7 +11,6 @@
     const RETRY_WINDOW_MS = 5_000;
     const CONNECT_TIMEOUT_MS = 7_500;
     const STREAM_IDLE_TIMEOUT_MS = 22_000;
-    const RETRY_CONNECT_TIMEOUT_MS = 2_000;
 
     // =========================================================================
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
@@ -1402,14 +1401,19 @@
         row._currentFallback = Boolean(isFallback);
 
         if (normalizedMode === "retrying") {
-            const secs = Math.max(1, Math.ceil(Number(options.secondsLeft || 5)));
             row._bubbleEl.className = "thinking-bubble thinking-bubble--retrying";
             if (modeChanged) {
                 row._stageEl.className = "santa-relay-stage";
                 row._stageEl.replaceChildren(buildPolarRelaySvg());
             }
+            if (options.retryingNow) {
+                row._titleEl.textContent = "再接続を1回試みています...";
+                row._subTextEl.textContent = "北極ゲートへ通信を再送信しています";
+                return;
+            }
+            const secs = Math.max(1, Math.ceil(Number(options.secondsLeft || 5)));
             row._titleEl.textContent = "通信が混み合っているか、電波が不安定です";
-            row._subTextEl.textContent = `Wi-Fi等への接続もご確認ください（あと ${secs} 秒間通信を試みています）`;
+            row._subTextEl.textContent = `Wi-Fi等への接続もご確認ください（あと ${secs} 秒後に1回だけ再試行します）`;
             return;
         }
 
@@ -1868,40 +1872,38 @@
                 if (!firstErr?.retryable) {
                     throw firstErr;
                 }
+                const startedOffline = typeof navigator !== "undefined" && navigator.onLine === false;
                 const deadline = Date.now() + RETRY_WINDOW_MS;
-                let recovered = null;
                 let countdownTimer = null;
                 const updateUnlockRetryUi = () => {
                     const secs = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
-                    if (labelEl) labelEl.textContent = `再接続中 (${secs}s)...`;
-                    authError.textContent = `通信が混み合っているか電波が不安定です。Wi-Fi等への接続をご確認のうえ、あと ${secs} 秒お待ちください...`;
+                    if (labelEl) labelEl.textContent = `5秒後リトライ (${secs}s)...`;
+                    authError.textContent = `通信が混み合っているか電波が不安定です。Wi-Fi等をご確認のうえお待ちください（あと ${secs} 秒後に1回だけ再試行します）...`;
                     authError.hidden = false;
                 };
                 updateUnlockRetryUi();
                 countdownTimer = setInterval(updateUnlockRetryUi, 250);
                 try {
-                    while (Date.now() < deadline) {
-                        const waitStep = Math.min(1150, Math.max(150, deadline - Date.now()));
-                        await waitWithOnlineWake(waitStep);
-                        const rem = deadline - Date.now();
-                        if (rem <= 150) break;
-                        try {
-                            recovered = await unlockOnce(Math.min(2500, rem));
-                            break;
-                        } catch (retryErr) {
-                            if (!retryErr?.retryable) {
-                                throw retryErr;
-                            }
-                        }
+                    if (startedOffline) {
+                        await waitWithOnlineWake(RETRY_WINDOW_MS);
+                    } else {
+                        await new Promise((resolve) => setTimeout(resolve, RETRY_WINDOW_MS));
                     }
                 } finally {
                     clearInterval(countdownTimer);
                 }
-                if (!recovered) {
+
+                if (labelEl) labelEl.textContent = "1回再試行中...";
+                authError.textContent = "北極ゲートへ再接続を試みています...";
+                try {
+                    data = await unlockOnce(CONNECT_TIMEOUT_MS);
+                    authError.hidden = true;
+                } catch (retryErr) {
+                    if (!retryErr?.retryable) {
+                        throw retryErr;
+                    }
                     throw new Error("通信に接続できませんでした。Wi-Fiや電波状況をご確認のうえ再度お試しください。");
                 }
-                data = recovered;
-                authError.hidden = true;
             }
 
             if (!data?.salt || !data?.iv || !data?.ciphertext) {
@@ -2182,7 +2184,8 @@
                     throw firstErr;
                 }
 
-                // エラー・電波不安定・混雑時は Wi-Fi 接続確認を促しつつ5秒間再接続を試行
+                // 1分間のAPI制限を防ぐため、初回エラー時は5秒間待機してから1回だけ再試行
+                const startedOffline = typeof navigator !== "undefined" && navigator.onLine === false;
                 const retryDeadline = Date.now() + RETRY_WINDOW_MS;
                 activeMode = "retrying";
                 phaseStartedAt = performance.now();
@@ -2196,32 +2199,17 @@
 
                 const countdownInterval = setInterval(refreshRetryCountdown, 250);
                 try {
-                    while (Date.now() < retryDeadline) {
-                        const waitStep = Math.min(1150, Math.max(150, retryDeadline - Date.now()));
-                        await waitWithOnlineWake(waitStep);
-                        const remainingMs = retryDeadline - Date.now();
-                        if (remainingMs <= 150) break;
-
-                        try {
-                            resultBundle = await runSingleChatAttempt(
-                                encryptedPayload,
-                                Math.max(1000, Math.min(RETRY_CONNECT_TIMEOUT_MS, remainingMs)),
-                                false
-                            );
-                            break;
-                        } catch (retryErr) {
-                            if (!retryErr?.retryable) {
-                                throw retryErr;
-                            }
-                        }
+                    if (startedOffline) {
+                        await waitWithOnlineWake(RETRY_WINDOW_MS);
+                    } else {
+                        await waitMs(RETRY_WINDOW_MS);
                     }
                 } finally {
                     clearInterval(countdownInterval);
                 }
 
-                if (!resultBundle) {
-                    throw firstErr;
-                }
+                setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, { retryingNow: true });
+                resultBundle = await runSingleChatAttempt(encryptedPayload, CONNECT_TIMEOUT_MS, false);
             }
 
             const { decrypted, replyText } = resultBundle;
@@ -2286,7 +2274,7 @@
                     ? "🔎 ネット検索・API上限：無料枠上限のため予備回線（AI検索なし）で応答"
                     : isUpstreamBusy
                     ? "🕯️ ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
-                    : "📡 ネット検索：未実施（5秒再試行後も接続不可・オフライン代替応答）",
+                    : "📡 ネット検索：未実施（5秒後の再試行でも接続不可・オフライン代替応答）",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
             });
