@@ -730,7 +730,7 @@
         textarea.className = "composer-input";
         textarea.rows = 1;
         textarea.maxLength = MAX_INPUT_LENGTH;
-        textarea.placeholder = "サンタさんやプレゼントについて質問（200文字以内）...";
+        textarea.placeholder = "サンタさんやプレゼントを質問...";
         textarea.setAttribute("aria-label", "メッセージ入力");
 
         const sendBtn = document.createElement("button");
