@@ -18,36 +18,157 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- 聖夜の北極・オーロラ＆星降る夜空レイヤー -->
+    <!-- 聖夜の北極・オーロラ＆星降る夜空＆クリスマスツリー地平線レイヤー -->
     <div class="sky-backdrop" aria-hidden="true">
         <div class="stars-layer stars-layer--far"></div>
         <div class="stars-layer stars-layer--near"></div>
+
+        <!-- 聖夜の満月グロー -->
+        <div class="christmas-moon">
+            <div class="christmas-moon__halo"></div>
+            <div class="christmas-moon__disc"></div>
+        </div>
+
         <div class="aurora-layer">
             <div class="aurora-curtain aurora-curtain--one"></div>
             <div class="aurora-curtain aurora-curtain--two"></div>
             <div class="aurora-curtain aurora-curtain--three"></div>
         </div>
+
+        <!-- 北極のモミの木シルエット＆温かな村の灯り -->
+        <svg class="winter-horizon" viewBox="0 0 1440 260" preserveAspectRatio="none">
+            <defs>
+                <linearGradient id="ridgeBack" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#0d2246" stop-opacity="0.88"/>
+                    <stop offset="100%" stop-color="#050c1d"/>
+                </linearGradient>
+                <linearGradient id="ridgeFront" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#071329"/>
+                    <stop offset="100%" stop-color="#030712"/>
+                </linearGradient>
+                <radialGradient id="cabinGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#fde68a" stop-opacity="0.95"/>
+                    <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                </radialGradient>
+            </defs>
+
+            <!-- 遠景の雪山＆モミの木並木 -->
+            <path d="M0 190 Q180 135 360 175 T760 165 T1140 180 T1440 155 L1440 260 L0 260 Z" fill="url(#ridgeBack)"/>
+
+            <!-- 遠景クリスマスツリー群（左・右・中央） -->
+            <g fill="#081732" opacity="0.92">
+                <polygon points="52,188 74,126 96,188"/>
+                <polygon points="88,192 114,114 140,192"/>
+                <polygon points="130,195 148,142 166,195"/>
+                <polygon points="210,185 232,128 254,185"/>
+                <polygon points="256,188 274,142 292,188"/>
+                <polygon points="1165,186 1188,120 1211,186"/>
+                <polygon points="1205,190 1234,104 1263,190"/>
+                <polygon points="1260,192 1284,132 1308,192"/>
+                <polygon points="1340,186 1368,116 1396,186"/>
+                <polygon points="1388,190 1410,136 1432,190"/>
+            </g>
+
+            <!-- 手前の雪原＆シルエット -->
+            <path d="M0 212 Q240 185 490 214 T990 205 T1440 210 L1440 260 L0 260 Z" fill="url(#ridgeFront)"/>
+
+            <!-- 温かな北極工房・雪小屋の窓灯り -->
+            <g class="village-lights">
+                <circle cx="178" cy="196" r="14" fill="url(#cabinGlow)"/>
+                <rect x="174" y="193" width="4" height="5" rx="0.8" fill="#fef08a"/>
+                <rect x="180" y="193" width="4" height="5" rx="0.8" fill="#fde047"/>
+
+                <circle cx="318" cy="192" r="11" fill="url(#cabinGlow)"/>
+                <rect x="315" y="189" width="5" height="5" rx="0.8" fill="#fef08a"/>
+
+                <circle cx="1116" cy="195" r="14" fill="url(#cabinGlow)"/>
+                <rect x="1112" y="192" width="4" height="5" rx="0.8" fill="#fef08a"/>
+                <rect x="1118" y="192" width="4" height="5" rx="0.8" fill="#fde047"/>
+
+                <circle cx="1316" cy="196" r="12" fill="url(#cabinGlow)"/>
+                <rect x="1313" y="193" width="5" height="5" rx="0.8" fill="#fde047"/>
+            </g>
+
+            <!-- 手前フレームの大きなクリスマスモミの木 -->
+            <g fill="#040b18">
+                <polygon points="10,260 44,132 78,260"/>
+                <polygon points="16,225 44,142 72,225"/>
+                <polygon points="62,260 94,158 126,260"/>
+                <polygon points="1325,260 1358,150 1391,260"/>
+                <polygon points="1372,260 1408,122 1444,260"/>
+            </g>
+        </svg>
+
         <div class="horizon-glow"></div>
     </div>
 
-    <!-- 60fps 立体雪・星屑パーティクル Canvas -->
+    <!-- 60fps 立体雪結晶・魔法の金粉・空飛ぶサンタそり＆トナカイ Canvas -->
     <canvas id="winter-canvas" aria-hidden="true"></canvas>
 
     <!-- メインアプリビューポート -->
     <div class="app-viewport">
         <main class="polar-shell" id="polar-shell" data-locked="true">
+            <!-- 上部フェアリーライト（クリスマス電飾ガーランド） -->
+            <div class="fairy-garland" aria-hidden="true">
+                <svg class="fairy-garland__wire" viewBox="0 0 800 28" preserveAspectRatio="none">
+                    <path d="M0 4 Q100 24 200 6 T400 8 T600 6 T800 4" fill="none" stroke="rgba(232,201,135,0.34)" stroke-width="1.2"/>
+                </svg>
+                <div class="fairy-bulbs">
+                    <span class="bulb bulb--gold"></span>
+                    <span class="bulb bulb--crimson"></span>
+                    <span class="bulb bulb--ice"></span>
+                    <span class="bulb bulb--gold"></span>
+                    <span class="bulb bulb--emerald"></span>
+                    <span class="bulb bulb--crimson"></span>
+                    <span class="bulb bulb--gold"></span>
+                    <span class="bulb bulb--ice"></span>
+                    <span class="bulb bulb--crimson"></span>
+                    <span class="bulb bulb--gold"></span>
+                    <span class="bulb bulb--emerald"></span>
+                    <span class="bulb bulb--ice"></span>
+                </div>
+            </div>
+
+            <!-- 装飾コーナー（ヒイラギ＆クリスマススター） -->
+            <svg class="holly-corner holly-corner--left" viewBox="0 0 90 90" fill="none" aria-hidden="true">
+                <path d="M8 52 C14 34 26 24 44 22 C36 38 24 48 8 52 Z" fill="rgba(22, 101, 52, 0.42)" stroke="rgba(232,201,135,0.32)" stroke-width="1"/>
+                <path d="M22 14 C34 20 44 30 48 46 C34 40 24 30 22 14 Z" fill="rgba(21, 128, 61, 0.36)" stroke="rgba(232,201,135,0.28)" stroke-width="1"/>
+                <circle cx="42" cy="24" r="3.6" fill="#e11d48"/>
+                <circle cx="48" cy="30" r="3.2" fill="#be123c"/>
+                <circle cx="38" cy="31" r="3" fill="#fb7185"/>
+            </svg>
+            <svg class="holly-corner holly-corner--right" viewBox="0 0 90 90" fill="none" aria-hidden="true">
+                <path d="M82 52 C76 34 64 24 46 22 C54 38 66 48 82 52 Z" fill="rgba(22, 101, 52, 0.42)" stroke="rgba(232,201,135,0.32)" stroke-width="1"/>
+                <path d="M68 14 C56 20 46 30 42 46 C56 40 66 30 68 14 Z" fill="rgba(21, 128, 61, 0.36)" stroke="rgba(232,201,135,0.28)" stroke-width="1"/>
+                <circle cx="48" cy="24" r="3.6" fill="#e11d48"/>
+                <circle cx="42" cy="30" r="3.2" fill="#be123c"/>
+                <circle cx="52" cy="31" r="3" fill="#fb7185"/>
+            </svg>
+
             <!-- アクセス認証ゲート（パスワード入力前はチャットUIを展開しない） -->
             <section class="auth-gate" id="auth-gate" aria-labelledby="vault-title">
                 <div class="vault-crest" aria-hidden="true">
                     <div class="vault-crest__ring"></div>
-                    <svg class="vault-crest__star" viewBox="0 0 48 48" fill="none">
-                        <path d="M24 3L27.9 18.1L43 22L27.9 25.9L24 41L20.1 25.9L5 22L20.1 18.1L24 3Z" fill="url(#goldGrad)"/>
-                        <circle cx="24" cy="22" r="4" fill="#FFF8E7"/>
+                    <!-- サンタ帽＆北極星エンブレム -->
+                    <svg class="vault-crest__santa" viewBox="0 0 64 64" fill="none">
+                        <circle cx="32" cy="34" r="24" fill="rgba(190, 18, 60, 0.22)" stroke="url(#goldGrad)" stroke-width="1.4"/>
+                        <!-- サンタの帽子 -->
+                        <path d="M16 36 C18 20 31 12 46 18 C43 22 44 27 48 30 L47 36 Z" fill="url(#santaHatGrad)"/>
+                        <circle cx="49" cy="19" r="4.6" fill="#FFFDF7"/>
+                        <rect x="14" y="34" width="35" height="8" rx="4" fill="#FFFDF7"/>
+                        <!-- 輝く北極星 -->
+                        <path d="M32 43 L33.8 48.2 L39 50 L33.8 51.8 L32 57 L30.2 51.8 L25 50 L30.2 48.2 Z" fill="url(#goldGrad)"/>
                         <defs>
-                            <linearGradient id="goldGrad" x1="5" y1="3" x2="43" y2="41" gradientUnits="userSpaceOnUse">
-                                <stop stop-color="#FFF2CC"/>
+                            <linearGradient id="goldGrad" x1="12" y1="10" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#FFF5D6"/>
                                 <stop offset="0.5" stop-color="#E8C987"/>
                                 <stop offset="1" stop-color="#B9893C"/>
+                            </linearGradient>
+                            <linearGradient id="santaHatGrad" x1="16" y1="14" x2="48" y2="36" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#F43F5E"/>
+                                <stop offset="0.55" stop-color="#E11D48"/>
+                                <stop offset="1" stop-color="#9F1239"/>
                             </linearGradient>
                         </defs>
                     </svg>
@@ -55,14 +176,14 @@
 
                 <div class="vault-badge">
                     <span class="vault-badge__dot" aria-hidden="true"></span>
-                    <span>POLAR VAULT • CLOUDFLARE PROTECTED</span>
+                    <span id="christmas-countdown-badge">NORTH POLE SECRET DISPATCH</span>
                 </div>
 
                 <h1 class="vault-title" id="vault-title">サンタさんの秘密チャット</h1>
-                <p class="vault-subtitle">North Pole Intelligence &amp; Gift Logistics AI</p>
+                <p class="vault-subtitle">Santa's North Pole Command &amp; Gift AI</p>
                 <p class="vault-desc">
-                    この秘密通信回線は Cloudflare による認証と AES-256-GCM 暗号化で保護されています。<br>
-                    利用するにはアクセスパスワードを入力してください。
+                    聖夜の北極司令室へ直結する、クリスマス特化型検索AIの秘密回線です。<br>
+                    パスワードを入力して、サンタさんとエルフの部屋を開きましょう。
                 </p>
 
                 <form id="unlock-form" class="unlock-form" autocomplete="off">
@@ -73,7 +194,7 @@
                             name="vault-password"
                             type="password"
                             class="password-input"
-                            placeholder="アクセスパスワードを入力..."
+                            placeholder="秘密のパスワードを入力..."
                             autocomplete="current-password"
                             required
                         >
@@ -92,7 +213,7 @@
                     </div>
 
                     <button type="submit" id="unlock-button" class="unlock-button">
-                        <span class="unlock-button__label">北極回線を開く</span>
+                        <span class="unlock-button__label">聖夜の北極回線を開く</span>
                         <svg class="unlock-button__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M5 12h14"/>
                             <path d="M13 6l6 6-6 6"/>
@@ -103,9 +224,9 @@
                 </form>
 
                 <footer class="vault-footer">
-                    <span>End-to-End AES-GCM Session</span>
+                    <span>Cloudflare Encrypted Vault</span>
                     <span aria-hidden="true">•</span>
-                    <span>Memory-Only History</span>
+                    <span>Memory-Only Session</span>
                 </footer>
             </section>
 

@@ -6,7 +6,7 @@
     // =========================================================================
     const WORKER_URL = "https://santa-chat-proxy.t57181150-c2d.workers.dev";
     const MAX_INPUT_LENGTH = 200;
-    const MAX_HISTORY_MESSAGES = 12; // 直近6往復（12メッセージ）
+    const MAX_HISTORY_MESSAGES = 12; // API文脈送信用の直近6往復（ユーザー送信回数自体は無制限）
     const HKDF_INFO = "santa-vault-unlock-v1";
 
     // =========================================================================
@@ -29,12 +29,35 @@
     const unlockButton = document.getElementById("unlock-button");
     const authError = document.getElementById("auth-error");
     const chatMount = document.getElementById("chat-mount");
+    const countdownBadge = document.getElementById("christmas-countdown-badge");
 
     // 動的チャットUI参照（認証後に構築）
     let chatRefs = null;
 
     // =========================================================================
-    // 1. 60fps 聖夜の立体雪・星屑パーティクル Canvas
+    // 0. クリスマスカウントダウン算出
+    // =========================================================================
+    function getChristmasStatusLabel() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const todayStart = new Date(year, now.getMonth(), now.getDate());
+        const eve = new Date(year, 11, 24);
+        const xmas = new Date(year, 11, 25);
+
+        if (todayStart.getTime() === eve.getTime()) {
+            return "今夜はクリスマスイブ！サンタさん出動準備中";
+        }
+        if (todayStart.getTime() === xmas.getTime()) {
+            return "メリークリスマス！世界中の空へプレゼント配達中";
+        }
+
+        const nextEve = todayStart > xmas ? new Date(year + 1, 11, 24) : eve;
+        const daysLeft = Math.round((nextEve.getTime() - todayStart.getTime()) / 86_400_000);
+        return `クリスマスイブまであと ${daysLeft} 日 • 北極指令室`;
+    }
+
+    // =========================================================================
+    // 1. 60fps 聖夜の雪結晶・金粉・空飛ぶサンタそり＆トナカイ Canvas
     // =========================================================================
     function initWinterCanvas() {
         const canvas = document.getElementById("winter-canvas");
@@ -47,42 +70,178 @@
         let height = 0;
         let dpr = 1;
         let particles = [];
+        let sleighTrail = [];
         let rafId = 0;
         let lastTime = performance.now();
 
+        const sleighState = {
+            active: true,
+            x: -220,
+            baseY: 110,
+            speed: 88,
+            cooldown: 0,
+            phase: 0,
+        };
+
         function createParticle(randomY) {
-            const layerRoll = Math.random();
-            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景クリスタル粒
-            const layer = layerRoll < 0.42 ? 0 : layerRoll < 0.84 ? 1 : 2;
+            const roll = Math.random();
+            // 0: 遠景ボケ光粒, 1: 中景雪粒, 2: 近景6角雪結晶, 3: 魔法の金粉
+            const kind = roll < 0.34 ? 0 : roll < 0.72 ? 1 : roll < 0.88 ? 2 : 3;
             const radius =
-                layer === 0
-                    ? 1.2 + Math.random() * 1.8
-                    : layer === 1
-                    ? 1.6 + Math.random() * 2.2
-                    : 2.8 + Math.random() * 3.4;
+                kind === 0
+                    ? 1.3 + Math.random() * 1.9
+                    : kind === 1
+                    ? 1.7 + Math.random() * 2.1
+                    : kind === 2
+                    ? 4.2 + Math.random() * 3.8
+                    : 1.5 + Math.random() * 2.1;
 
             return {
-                layer,
+                kind,
                 x: Math.random() * width,
-                y: randomY ? Math.random() * height : -12 - Math.random() * 40,
+                y: randomY ? Math.random() * height : -18 - Math.random() * 45,
                 radius,
                 speedY:
-                    layer === 0
-                        ? 14 + Math.random() * 16
-                        : layer === 1
-                        ? 26 + Math.random() * 22
-                        : 40 + Math.random() * 26,
-                driftAmp: layer === 0 ? 8 : layer === 1 ? 16 : 24,
+                    kind === 0
+                        ? 13 + Math.random() * 15
+                        : kind === 1
+                        ? 24 + Math.random() * 22
+                        : kind === 2
+                        ? 34 + Math.random() * 22
+                        : 18 + Math.random() * 16,
+                driftAmp: kind === 2 ? 22 : kind === 3 ? 28 : 13,
                 driftFreq: 0.45 + Math.random() * 0.75,
                 phase: Math.random() * Math.PI * 2,
+                rot: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.9,
                 alpha:
-                    layer === 0
-                        ? 0.16 + Math.random() * 0.24
-                        : layer === 1
-                        ? 0.35 + Math.random() * 0.35
-                        : 0.24 + Math.random() * 0.30,
-                warmTint: Math.random() < 0.18,
+                    kind === 0
+                        ? 0.18 + Math.random() * 0.24
+                        : kind === 1
+                        ? 0.38 + Math.random() * 0.34
+                        : kind === 2
+                        ? 0.32 + Math.random() * 0.34
+                        : 0.28 + Math.random() * 0.38,
             };
+        }
+
+        function drawCrystalFlake(x, y, r, rot, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(rot);
+            ctx.strokeStyle = `rgba(235, 246, 255, ${alpha})`;
+            ctx.lineWidth = Math.max(0.8, r * 0.17);
+            ctx.lineCap = "round";
+
+            for (let i = 0; i < 3; i += 1) {
+                const angle = (Math.PI / 3) * i;
+                const dx = Math.cos(angle) * r;
+                const dy = Math.sin(angle) * r;
+                ctx.beginPath();
+                ctx.moveTo(-dx, -dy);
+                ctx.lineTo(dx, dy);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawSantaSleigh(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            // ソリ本体シルエット（深い夜空に映えるシャンパンゴールド縁取り）
+            ctx.fillStyle = "rgba(8, 18, 42, 0.92)";
+            ctx.strokeStyle = "rgba(253, 230, 138, 0.65)";
+            ctx.lineWidth = 1.1;
+
+            // ソリランナー
+            ctx.beginPath();
+            ctx.moveTo(-42, 12);
+            ctx.quadraticCurveTo(-24, 15, -4, 12);
+            ctx.quadraticCurveTo(4, 11, 7, 5);
+            ctx.stroke();
+
+            // ソリの荷台＋プレゼント袋＋サンタ帽
+            ctx.beginPath();
+            ctx.moveTo(-38, 9);
+            ctx.lineTo(-42, -5);
+            ctx.quadraticCurveTo(-30, -14, -22, -4);
+            ctx.lineTo(-10, -4);
+            ctx.quadraticCurveTo(-5, 2, -2, 9);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // サンタのシルエット
+            ctx.beginPath();
+            ctx.arc(-18, -11, 4.4, 0, Math.PI * 2);
+            ctx.fill();
+            // サンタ帽のポンポン
+            ctx.fillStyle = "#fde68a";
+            ctx.beginPath();
+            ctx.arc(-24, -15, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 手綱（トナカイへ）
+            ctx.strokeStyle = "rgba(232, 201, 135, 0.45)";
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(-8, -3);
+            ctx.quadraticCurveTo(18, 2, 48, -4);
+            ctx.stroke();
+
+            // 2頭のトナカイ（先頭は赤い鼻ルドルフ）
+            const reindeerOffsets = [
+                { ox: 26, oy: 1, lead: false },
+                { ox: 52, oy: -4, lead: true },
+            ];
+            for (const r of reindeerOffsets) {
+                ctx.save();
+                ctx.translate(r.ox, r.oy);
+                ctx.fillStyle = "rgba(12, 24, 52, 0.94)";
+                ctx.strokeStyle = "rgba(253, 230, 138, 0.55)";
+                ctx.lineWidth = 0.9;
+                // 胴体と首・頭
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 8, 4.2, -0.1, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(5, -2);
+                ctx.lineTo(10, -8);
+                ctx.lineTo(14, -7);
+                ctx.lineTo(11, -3);
+                ctx.closePath();
+                ctx.fill();
+                // 角
+                ctx.beginPath();
+                ctx.moveTo(9, -8);
+                ctx.lineTo(7, -14);
+                ctx.moveTo(8, -11);
+                ctx.lineTo(11, -13);
+                ctx.stroke();
+                // 躍動する脚
+                ctx.beginPath();
+                ctx.moveTo(-5, 3);
+                ctx.lineTo(-9, 9);
+                ctx.moveTo(4, 3);
+                ctx.lineTo(9, 8);
+                ctx.stroke();
+                // ルドルフの赤い鼻
+                if (r.lead) {
+                    ctx.fillStyle = "#fb7185";
+                    ctx.shadowColor = "#f43f5e";
+                    ctx.shadowBlur = 10;
+                    ctx.beginPath();
+                    ctx.arc(14.5, -7, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+                ctx.restore();
+            }
+
+            ctx.restore();
         }
 
         function resizeCanvas() {
@@ -93,8 +252,12 @@
             canvas.height = Math.floor(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-            const targetCount = Math.min(96, Math.max(46, Math.floor((width * height) / 16500)));
+            const targetCount = Math.min(105, Math.max(52, Math.floor((width * height) / 14500)));
             particles = Array.from({ length: targetCount }, () => createParticle(true));
+            sleighState.baseY = Math.max(66, height * 0.14);
+            if (reduceMotion) {
+                sleighState.x = Math.min(width * 0.24, 240);
+            }
         }
 
         function drawFrame(now) {
@@ -103,37 +266,89 @@
 
             ctx.clearRect(0, 0, width, height);
 
+            // 雪結晶＆魔法の金粉
             for (let i = 0; i < particles.length; i += 1) {
                 const p = particles[i];
                 if (!reduceMotion) {
                     p.y += p.speedY * dt;
                     p.phase += p.driftFreq * dt;
                     p.x += Math.sin(p.phase) * p.driftAmp * dt;
+                    p.rot += p.rotSpeed * dt;
                 }
 
-                if (p.y > height + 16) {
+                if (p.y > height + 20) {
                     particles[i] = createParticle(false);
                     continue;
                 }
-                if (p.x < -20) p.x = width + 18;
-                if (p.x > width + 20) p.x = -18;
+                if (p.x < -24) p.x = width + 20;
+                if (p.x > width + 24) p.x = -20;
 
-                if (p.layer === 2 || p.warmTint) {
+                if (p.kind === 2) {
+                    drawCrystalFlake(p.x, p.y, p.radius, p.rot, p.alpha);
+                } else if (p.kind === 3 || p.kind === 0) {
                     const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.radius * 2.2);
-                    const rgb = p.warmTint ? "248, 224, 168" : "220, 240, 255";
+                    const rgb = p.kind === 3 ? "253, 224, 138" : "220, 240, 255";
                     grad.addColorStop(0, `rgba(${rgb}, ${p.alpha})`);
-                    grad.addColorStop(0.55, `rgba(${rgb}, ${p.alpha * 0.38})`);
+                    grad.addColorStop(0.55, `rgba(${rgb}, ${p.alpha * 0.36})`);
                     grad.addColorStop(1, `rgba(${rgb}, 0)`);
                     ctx.fillStyle = grad;
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.radius * 2.2, 0, Math.PI * 2);
                     ctx.fill();
                 } else {
-                    ctx.fillStyle = `rgba(240, 248, 255, ${p.alpha})`;
+                    ctx.fillStyle = `rgba(244, 249, 255, ${p.alpha})`;
                     ctx.beginPath();
                     ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
                     ctx.fill();
                 }
+            }
+
+            // 空飛ぶサンタそり＆魔法の軌跡
+            if (!reduceMotion) {
+                if (sleighState.active) {
+                    sleighState.x += sleighState.speed * dt;
+                    sleighState.phase += dt * 1.4;
+                    const sy = sleighState.baseY + Math.sin(sleighState.phase) * 14;
+
+                    if (Math.random() < 0.72) {
+                        sleighTrail.push({
+                            x: sleighState.x - 36,
+                            y: sy + 6 + (Math.random() - 0.5) * 8,
+                            r: 1.4 + Math.random() * 2.2,
+                            life: 1.0,
+                        });
+                    }
+
+                    for (let i = sleighTrail.length - 1; i >= 0; i -= 1) {
+                        const t = sleighTrail[i];
+                        t.life -= dt * 0.9;
+                        if (t.life <= 0) {
+                            sleighTrail.splice(i, 1);
+                            continue;
+                        }
+                        ctx.fillStyle = `rgba(253, 224, 138, ${t.life * 0.68})`;
+                        ctx.beginPath();
+                        ctx.arc(t.x, t.y, t.r * t.life, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    drawSantaSleigh(sleighState.x, sy, width < 640 ? 0.78 : 1.02);
+
+                    if (sleighState.x > width + 160) {
+                        sleighState.active = false;
+                        sleighState.cooldown = 3.5;
+                    }
+                } else {
+                    sleighTrail = [];
+                    sleighState.cooldown -= dt;
+                    if (sleighState.cooldown <= 0) {
+                        sleighState.active = true;
+                        sleighState.x = -160;
+                        sleighState.baseY = Math.max(60, Math.min(height * 0.22, 165));
+                    }
+                }
+            } else {
+                drawSantaSleigh(sleighState.x, sleighState.baseY, width < 640 ? 0.78 : 1.0);
             }
 
             if (!reduceMotion && !document.hidden) {
@@ -344,7 +559,7 @@
     }
 
     // =========================================================================
-    // 4. API停止・429上限時のエルフ自然フォールバック応答
+    // 4. API停止・上限到達時のエルフ自然フォールバック応答
     // =========================================================================
     function buildElfFallbackReply(userQuery, judgment) {
         const text = String(userQuery || "").trim();
@@ -425,9 +640,43 @@
         const svg = createSvgElement("svg", { viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
         const path = createSvgElement("path", {
             d: "M12 2L14.1 9.9L22 12L14.1 14.1L12 22L9.9 14.1L2 12L9.9 9.9L12 2Z",
-            fill: "#F7DFA6",
+            fill: "#FDE68A",
         });
         svg.appendChild(path);
+        return svg;
+    }
+
+    function buildSantaBadgeSvg() {
+        const svg = createSvgElement("svg", { viewBox: "0 0 32 32", fill: "none", "aria-hidden": "true" });
+        // サンタの帽子シルエット
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M7 21 C8 12 15 7 24 10 C22 13 23 16 25 18 L24 21 Z",
+                fill: "#E11D48",
+            })
+        );
+        svg.appendChild(createSvgElement("circle", { cx: "25.5", cy: "11", r: "2.8", fill: "#FFFDF7" }));
+        svg.appendChild(createSvgElement("rect", { x: "6", y: "19.5", width: "20", height: "4.8", rx: "2.4", fill: "#FFFDF7" }));
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M16 25.2 L16.9 27.6 L19.4 28.5 L16.9 29.4 L16 31.8 L15.1 29.4 L12.6 28.5 L15.1 27.6 Z",
+                fill: "#FDE68A",
+            })
+        );
+        return svg;
+    }
+
+    function buildElfBadgeSvg() {
+        const svg = createSvgElement("svg", { viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
+        // エルフのトンガリ帽子＆ゴールドベル
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M5 17 C7 9 13 5 19 7 C17 11 18 14 19 17 Z",
+                fill: "#10B981",
+            })
+        );
+        svg.appendChild(createSvgElement("rect", { x: "4.5", y: "16.5", width: "15", height: "3.2", rx: "1.6", fill: "#FDE68A" }));
+        svg.appendChild(createSvgElement("circle", { cx: "19.5", cy: "7.5", r: "2.1", fill: "#FDE68A" }));
         return svg;
     }
 
@@ -479,7 +728,7 @@
 
             const iconBox = document.createElement("span");
             iconBox.className = "msg-sender__icon";
-            iconBox.appendChild(buildNorthStarSvg());
+            iconBox.appendChild(buildElfBadgeSvg());
 
             const nameSpan = document.createElement("span");
             nameSpan.textContent = "北極案内エルフ";
@@ -548,7 +797,7 @@
         sub.className = "thinking-copy__sub";
 
         const subText = document.createElement("span");
-        subText.textContent = "市場相場・聖夜ルート照合中";
+        subText.textContent = "市場相場・聖夜ソリルート照合中";
 
         const dots = document.createElement("span");
         dots.className = "aurora-dots";
@@ -614,7 +863,7 @@
 
         const emblem = document.createElement("div");
         emblem.className = "chat-header__emblem";
-        emblem.appendChild(buildNorthStarSvg());
+        emblem.appendChild(buildSantaBadgeSvg());
 
         const titles = document.createElement("div");
         titles.className = "chat-header__titles";
@@ -629,7 +878,7 @@
         statusDot.className = "status-dot";
         statusDot.setAttribute("aria-hidden", "true");
         const statusText = document.createElement("span");
-        statusText.textContent = workspaceConfig?.headerSubtitle || "暗号化北極回線 • 接続中";
+        statusText.textContent = getChristmasStatusLabel();
         metaEl.appendChild(statusDot);
         metaEl.appendChild(statusText);
 
@@ -667,14 +916,14 @@
         wSender.className = "msg-sender";
         const wIcon = document.createElement("span");
         wIcon.className = "msg-sender__icon";
-        wIcon.appendChild(buildNorthStarSvg());
+        wIcon.appendChild(buildElfBadgeSvg());
         const wName = document.createElement("span");
         wName.textContent = workspaceConfig?.welcomeTitle || "クリスマス特化型検索AIへようこそ";
         wSender.appendChild(wIcon);
         wSender.appendChild(wName);
         const wTag = document.createElement("span");
         wTag.className = "msg-tag";
-        wTag.textContent = "AES-256-GCM";
+        wTag.textContent = "North Pole Live";
         wHeader.appendChild(wSender);
         wHeader.appendChild(wTag);
         welcomeBubble.appendChild(wHeader);
@@ -890,7 +1139,7 @@
         } finally {
             isUnlocking = false;
             unlockButton.disabled = false;
-            if (labelEl) labelEl.textContent = "北極回線を開く";
+            if (labelEl) labelEl.textContent = "聖夜の北極回線を開く";
         }
     }
 
@@ -977,7 +1226,7 @@
                 parts: [{ text: replyText }],
             });
         } catch (_err) {
-            // 429無料枠上限や通信エラー時もエラー画面で止めずエルフの自然代替応答で継続
+            // 通信エラー時もエラー画面で止めずエルフの自然代替応答で継続
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             appendMessageBubble(fallbackReply, "bot", {
@@ -1001,6 +1250,10 @@
     // =========================================================================
     // 8. 初期化
     // =========================================================================
+    if (countdownBadge) {
+        countdownBadge.textContent = getChristmasStatusLabel();
+    }
+
     if (togglePasswordBtn && passwordInput) {
         togglePasswordBtn.addEventListener("click", () => {
             const isHidden = passwordInput.type === "password";

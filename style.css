@@ -1,32 +1,33 @@
 :root {
-    --bg-abyss: #040916;
-    --bg-midnight: #08132a;
-    --bg-polar: #0f254b;
-    --bg-ice: #193e70;
+    --bg-abyss: #030816;
+    --bg-midnight: #08142e;
+    --bg-polar: #0f264d;
+    --bg-ice: #1b4372;
 
-    --glass-surface: rgba(8, 19, 42, 0.56);
-    --glass-elevated: rgba(13, 29, 62, 0.72);
-    --glass-input: rgba(6, 15, 34, 0.66);
-    --glass-border: rgba(214, 232, 255, 0.16);
-    --glass-border-strong: rgba(232, 201, 135, 0.34);
+    --glass-surface: rgba(9, 20, 46, 0.62);
+    --glass-elevated: rgba(14, 31, 68, 0.76);
+    --glass-input: rgba(5, 13, 32, 0.72);
+    --glass-border: rgba(232, 201, 135, 0.24);
+    --glass-border-ice: rgba(214, 232, 255, 0.16);
 
     --snow-white: #f8fbff;
-    --frost-text: #e2ecf9;
-    --frost-muted: #9eb5d8;
-    --frost-dim: #738cb3;
+    --frost-text: #e7f0fb;
+    --frost-muted: #a6bddf;
+    --frost-dim: #7993ba;
 
     --gold-champagne: #e8c987;
-    --gold-bright: #fae3af;
+    --gold-bright: #fde9b8;
     --gold-deep: #b88b3d;
-    --gold-soft: rgba(232, 201, 135, 0.14);
+    --gold-soft: rgba(232, 201, 135, 0.16);
 
     --crimson-velvet: #be123c;
     --crimson-bright: #e11d48;
-    --crimson-soft: rgba(225, 29, 72, 0.18);
+    --crimson-soft: rgba(225, 29, 72, 0.20);
 
+    --pine-emerald: #10b981;
     --aurora-teal: rgba(45, 212, 191, 0.24);
     --aurora-cyan: rgba(56, 189, 248, 0.20);
-    --aurora-violet: rgba(129, 140, 248, 0.16);
+    --aurora-violet: rgba(129, 140, 248, 0.15);
 
     --font-sans: "Zen Kaku Gothic New", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
     --font-display: "Cormorant Garamond", "Zen Kaku Gothic New", serif;
@@ -67,7 +68,7 @@ body {
 }
 
 /* =========================================================
-   1. 聖夜の北極・オーロラ＆星空背景（60fps GPU合成のみ）
+   1. 聖夜の北極・満月・オーロラ・モミの木地平線（60fps）
    ========================================================= */
 .sky-backdrop {
     position: fixed;
@@ -76,7 +77,7 @@ body {
     pointer-events: none;
     overflow: hidden;
     background:
-        radial-gradient(120% 85% at 50% 0%, rgba(27, 67, 114, 0.62) 0%, rgba(8, 19, 42, 0.92) 55%, var(--bg-abyss) 100%),
+        radial-gradient(120% 85% at 50% 0%, rgba(28, 69, 118, 0.65) 0%, rgba(8, 20, 46, 0.94) 56%, var(--bg-abyss) 100%),
         linear-gradient(180deg, var(--bg-ice) 0%, var(--bg-polar) 35%, var(--bg-midnight) 70%, var(--bg-abyss) 100%);
 }
 
@@ -89,31 +90,67 @@ body {
 
 .stars-layer--far {
     background-image:
-        radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.72), transparent),
-        radial-gradient(1px 1px at 28% 36%, rgba(224, 242, 254, 0.58), transparent),
-        radial-gradient(1.2px 1.2px at 44% 14%, rgba(250, 227, 175, 0.7), transparent),
-        radial-gradient(1px 1px at 63% 29%, rgba(255, 255, 255, 0.65), transparent),
-        radial-gradient(1.2px 1.2px at 78% 12%, rgba(186, 230, 253, 0.7), transparent),
-        radial-gradient(1px 1px at 91% 33%, rgba(255, 255, 255, 0.6), transparent),
-        radial-gradient(1px 1px at 18% 58%, rgba(255, 255, 255, 0.45), transparent),
-        radial-gradient(1px 1px at 71% 52%, rgba(250, 227, 175, 0.5), transparent);
+        radial-gradient(1px 1px at 12% 18%, rgba(255, 255, 255, 0.78), transparent),
+        radial-gradient(1px 1px at 28% 36%, rgba(224, 242, 254, 0.6), transparent),
+        radial-gradient(1.3px 1.3px at 44% 14%, rgba(253, 233, 184, 0.8), transparent),
+        radial-gradient(1px 1px at 63% 29%, rgba(255, 255, 255, 0.68), transparent),
+        radial-gradient(1.3px 1.3px at 78% 12%, rgba(186, 230, 253, 0.72), transparent),
+        radial-gradient(1px 1px at 91% 33%, rgba(255, 255, 255, 0.62), transparent),
+        radial-gradient(1px 1px at 18% 58%, rgba(255, 255, 255, 0.5), transparent),
+        radial-gradient(1px 1px at 71% 52%, rgba(253, 233, 184, 0.55), transparent);
     background-size: 380px 320px;
     animation: twinkle-slow 7s ease-in-out infinite alternate;
 }
 
 .stars-layer--near {
     background-image:
-        radial-gradient(1.6px 1.6px at 22% 24%, rgba(255, 255, 255, 0.85), transparent),
-        radial-gradient(1.8px 1.8px at 56% 19%, rgba(248, 250, 252, 0.9), transparent),
-        radial-gradient(1.5px 1.5px at 84% 28%, rgba(250, 227, 175, 0.85), transparent),
-        radial-gradient(1.4px 1.4px at 36% 48%, rgba(186, 230, 253, 0.75), transparent);
+        radial-gradient(1.7px 1.7px at 22% 24%, rgba(255, 255, 255, 0.9), transparent),
+        radial-gradient(2px 2px at 56% 19%, rgba(248, 250, 252, 0.94), transparent),
+        radial-gradient(1.7px 1.7px at 84% 28%, rgba(253, 233, 184, 0.9), transparent),
+        radial-gradient(1.5px 1.5px at 36% 48%, rgba(186, 230, 253, 0.8), transparent);
     background-size: 520px 420px;
     animation: twinkle-slow 5s ease-in-out 1.8s infinite alternate-reverse;
 }
 
 @keyframes twinkle-slow {
-    0% { opacity: 0.48; }
-    100% { opacity: 0.96; }
+    0% { opacity: 0.45; }
+    100% { opacity: 0.98; }
+}
+
+/* 聖夜の満月 */
+.christmas-moon {
+    position: absolute;
+    top: clamp(22px, 5vh, 56px);
+    right: clamp(24px, 7vw, 110px);
+    width: clamp(68px, 8vw, 108px);
+    height: clamp(68px, 8vw, 108px);
+    display: grid;
+    place-items: center;
+}
+
+.christmas-moon__halo {
+    position: absolute;
+    inset: -75%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(253, 233, 184, 0.34) 0%, rgba(186, 230, 253, 0.14) 40%, transparent 72%);
+    will-change: transform, opacity;
+    animation: moon-glow 6s ease-in-out infinite alternate;
+}
+
+.christmas-moon__disc {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #fffdf5 0%, #fcefc7 45%, #e8c987 100%);
+    box-shadow:
+        0 0 38px rgba(253, 233, 184, 0.55),
+        0 0 90px rgba(186, 230, 253, 0.25);
+    opacity: 0.92;
+}
+
+@keyframes moon-glow {
+    0% { transform: scale(0.95); opacity: 0.72; }
+    100% { transform: scale(1.08); opacity: 1; }
 }
 
 .aurora-layer {
@@ -130,7 +167,7 @@ body {
 }
 
 .aurora-curtain--one {
-    background: radial-gradient(58% 42% at 32% 38%, var(--aurora-teal) 0%, rgba(56, 189, 248, 0.10) 45%, transparent 74%);
+    background: radial-gradient(58% 42% at 30% 38%, var(--aurora-teal) 0%, rgba(56, 189, 248, 0.10) 45%, transparent 74%);
     animation: aurora-drift-one 22s ease-in-out infinite alternate;
 }
 
@@ -140,58 +177,48 @@ body {
 }
 
 .aurora-curtain--three {
-    background: radial-gradient(48% 34% at 50% 48%, rgba(232, 201, 135, 0.08) 0%, rgba(45, 212, 191, 0.14) 38%, transparent 72%);
+    background: radial-gradient(48% 34% at 50% 48%, rgba(232, 201, 135, 0.11) 0%, rgba(45, 212, 191, 0.14) 38%, transparent 72%);
     animation: aurora-drift-three 25s ease-in-out infinite alternate;
 }
 
 @keyframes aurora-drift-one {
-    0% {
-        transform: translate3d(-4%, -2%, 0) rotate(-4deg) scale(1);
-        opacity: 0.65;
-    }
-    50% {
-        transform: translate3d(3%, 2%, 0) rotate(2deg) scale(1.06);
-        opacity: 0.92;
-    }
-    100% {
-        transform: translate3d(6%, -3%, 0) rotate(5deg) scale(1.02);
-        opacity: 0.72;
-    }
+    0% { transform: translate3d(-4%, -2%, 0) rotate(-4deg) scale(1); opacity: 0.65; }
+    50% { transform: translate3d(3%, 2%, 0) rotate(2deg) scale(1.06); opacity: 0.92; }
+    100% { transform: translate3d(6%, -3%, 0) rotate(5deg) scale(1.02); opacity: 0.72; }
 }
 
 @keyframes aurora-drift-two {
-    0% {
-        transform: translate3d(4%, 1%, 0) rotate(3deg) scale(1.03);
-        opacity: 0.58;
-    }
-    50% {
-        transform: translate3d(-3%, -2%, 0) rotate(-2deg) scale(1.08);
-        opacity: 0.88;
-    }
-    100% {
-        transform: translate3d(-6%, 3%, 0) rotate(-5deg) scale(1);
-        opacity: 0.66;
-    }
+    0% { transform: translate3d(4%, 1%, 0) rotate(3deg) scale(1.03); opacity: 0.58; }
+    50% { transform: translate3d(-3%, -2%, 0) rotate(-2deg) scale(1.08); opacity: 0.88; }
+    100% { transform: translate3d(-6%, 3%, 0) rotate(-5deg) scale(1); opacity: 0.66; }
 }
 
 @keyframes aurora-drift-three {
-    0% {
-        transform: translate3d(0%, 3%, 0) scale(0.96);
-        opacity: 0.45;
-    }
-    100% {
-        transform: translate3d(2%, -2%, 0) scale(1.08);
-        opacity: 0.82;
-    }
+    0% { transform: translate3d(0%, 3%, 0) scale(0.96); opacity: 0.45; }
+    100% { transform: translate3d(2%, -2%, 0) scale(1.08); opacity: 0.82; }
+}
+
+.winter-horizon {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: clamp(120px, 23vh, 240px);
+    z-index: 1;
+}
+
+.village-lights {
+    animation: twinkle-slow 3.4s ease-in-out infinite alternate;
 }
 
 .horizon-glow {
     position: absolute;
     left: -10%;
     right: -10%;
-    bottom: -18%;
-    height: 40%;
-    background: radial-gradient(70% 100% at 50% 100%, rgba(56, 189, 248, 0.14) 0%, rgba(15, 37, 75, 0.06) 52%, transparent 78%);
+    bottom: -16%;
+    height: 36%;
+    background: radial-gradient(70% 100% at 50% 100%, rgba(232, 201, 135, 0.12) 0%, rgba(56, 189, 248, 0.08) 52%, transparent 78%);
 }
 
 #winter-canvas {
@@ -204,7 +231,7 @@ body {
 }
 
 /* =========================================================
-   2. メイングラスモーフィズムシェル & レスポンシブ設計
+   2. メイングラスモーフィズムシェル & クリスマスイルミネーション
    ========================================================= */
 .app-viewport {
     position: relative;
@@ -225,40 +252,120 @@ body {
     flex-direction: column;
     border-radius: 26px;
     background: var(--glass-surface);
-    backdrop-filter: blur(26px) saturate(145%);
-    -webkit-backdrop-filter: blur(26px) saturate(145%);
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
     border: 1px solid var(--glass-border);
     box-shadow:
-        0 28px 80px rgba(2, 6, 20, 0.68),
-        0 0 0 1px rgba(255, 255, 255, 0.05) inset,
-        0 1px 0 rgba(255, 255, 255, 0.18) inset;
+        0 28px 80px rgba(2, 6, 20, 0.72),
+        0 0 42px rgba(232, 201, 135, 0.09),
+        0 0 0 1px rgba(255, 255, 255, 0.06) inset;
     overflow: hidden;
     transition: max-width 480ms var(--ease-expo), height 480ms var(--ease-expo);
 }
 
-.polar-shell::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 12%;
-    right: 12%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(250, 227, 175, 0.65), transparent);
-    pointer-events: none;
-    z-index: 3;
-}
-
 .polar-shell[data-locked="true"] {
-    max-width: 470px;
+    max-width: 478px;
     height: auto;
     max-height: 92dvh;
+}
+
+/* 上部フェアリーライト（電飾ガーランド） */
+.fairy-garland {
+    position: relative;
+    flex-shrink: 0;
+    height: 22px;
+    width: 100%;
+    pointer-events: none;
+    z-index: 4;
+    background: linear-gradient(180deg, rgba(232, 201, 135, 0.09) 0%, transparent 100%);
+}
+
+.fairy-garland__wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 22px;
+}
+
+.fairy-bulbs {
+    position: relative;
+    height: 100%;
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.bulb {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    will-change: opacity, transform;
+    animation: bulb-glow 2.4s ease-in-out infinite alternate;
+}
+
+.bulb:nth-child(odd) {
+    transform: translateY(3px);
+}
+
+.bulb:nth-child(even) {
+    transform: translateY(-2px);
+    animation-delay: 0.9s;
+}
+
+.bulb:nth-child(3n) {
+    animation-delay: 1.5s;
+}
+
+.bulb--gold {
+    background: #fde68a;
+    box-shadow: 0 0 10px 2px rgba(253, 230, 138, 0.75);
+}
+
+.bulb--crimson {
+    background: #fb7185;
+    box-shadow: 0 0 10px 2px rgba(244, 63, 94, 0.78);
+}
+
+.bulb--ice {
+    background: #bae6fd;
+    box-shadow: 0 0 10px 2px rgba(125, 211, 252, 0.75);
+}
+
+.bulb--emerald {
+    background: #6ee7b7;
+    box-shadow: 0 0 10px 2px rgba(52, 211, 153, 0.75);
+}
+
+@keyframes bulb-glow {
+    0% { opacity: 0.48; }
+    100% { opacity: 1; }
+}
+
+/* コーナーヒイラギ装飾 */
+.holly-corner {
+    position: absolute;
+    top: 12px;
+    width: 58px;
+    height: 58px;
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0.85;
+}
+
+.holly-corner--left {
+    left: 4px;
+}
+
+.holly-corner--right {
+    right: 4px;
 }
 
 /* =========================================================
    3. アクセス認証ゲート（Polar Vault）
    ========================================================= */
 .auth-gate {
-    padding: clamp(26px, 4vw, 42px) clamp(22px, 4vw, 38px);
+    padding: clamp(16px, 3vw, 28px) clamp(22px, 4vw, 38px) clamp(24px, 3.6vw, 36px);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -268,48 +375,48 @@ body {
 
 .vault-crest {
     position: relative;
-    width: 68px;
-    height: 68px;
+    width: 78px;
+    height: 78px;
     display: grid;
     place-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .vault-crest__ring {
     position: absolute;
-    inset: 0;
+    inset: -4px;
     border-radius: 50%;
-    border: 1px solid rgba(232, 201, 135, 0.42);
-    background: radial-gradient(circle, rgba(232, 201, 135, 0.15) 0%, rgba(56, 189, 248, 0.05) 68%, transparent 100%);
-    animation: crest-breathe 4s ease-in-out infinite alternate;
+    border: 1px dashed rgba(232, 201, 135, 0.45);
+    background: radial-gradient(circle, rgba(225, 29, 72, 0.16) 0%, rgba(232, 201, 135, 0.08) 55%, transparent 100%);
+    animation: crest-breathe 4.5s ease-in-out infinite alternate;
 }
 
 @keyframes crest-breathe {
-    0% { transform: scale(0.96); opacity: 0.75; }
+    0% { transform: scale(0.96); opacity: 0.78; }
     100% { transform: scale(1.06); opacity: 1; }
 }
 
-.vault-crest__star {
-    width: 34px;
-    height: 34px;
+.vault-crest__santa {
+    width: 68px;
+    height: 68px;
     position: relative;
     z-index: 1;
-    filter: drop-shadow(0 0 12px rgba(232, 201, 135, 0.45));
+    filter: drop-shadow(0 6px 18px rgba(225, 29, 72, 0.35));
 }
 
 .vault-badge {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 5px 12px;
+    padding: 5px 14px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(232, 201, 135, 0.28);
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
+    background: linear-gradient(90deg, rgba(190, 18, 60, 0.24), rgba(232, 201, 135, 0.14));
+    border: 1px solid rgba(232, 201, 135, 0.38);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     color: var(--gold-bright);
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .vault-badge__dot {
@@ -317,35 +424,35 @@ body {
     height: 7px;
     border-radius: 50%;
     background: #34d399;
-    box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
 }
 
 .vault-title {
-    font-size: clamp(1.5rem, 3.2vw, 1.9rem);
+    font-size: clamp(1.52rem, 3.2vw, 1.94rem);
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--snow-white);
-    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
 }
 
 .vault-subtitle {
     margin-top: 4px;
     font-family: var(--font-display);
-    font-size: 0.95rem;
-    letter-spacing: 0.1em;
+    font-size: 1rem;
+    letter-spacing: 0.09em;
     color: var(--gold-champagne);
 }
 
 .vault-desc {
-    margin-top: 14px;
+    margin-top: 12px;
     font-size: 0.87rem;
-    line-height: 1.7;
+    line-height: 1.72;
     color: var(--frost-muted);
 }
 
 .unlock-form {
     width: 100%;
-    margin-top: 24px;
+    margin-top: 22px;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -361,7 +468,7 @@ body {
     width: 100%;
     padding: 14px 48px 14px 16px;
     border-radius: 14px;
-    border: 1px solid rgba(214, 232, 255, 0.2);
+    border: 1px solid rgba(232, 201, 135, 0.28);
     background: var(--glass-input);
     color: var(--snow-white);
     font-family: inherit;
@@ -378,8 +485,8 @@ body {
 .password-input:focus {
     outline: none;
     border-color: var(--gold-champagne);
-    box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.2);
-    background: rgba(8, 19, 42, 0.85);
+    box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.22);
+    background: rgba(8, 19, 42, 0.88);
 }
 
 .password-toggle {
@@ -410,9 +517,9 @@ body {
 .unlock-button {
     width: 100%;
     padding: 14px 20px;
-    border: 1px solid rgba(250, 227, 175, 0.35);
+    border: 1px solid rgba(253, 233, 184, 0.42);
     border-radius: 14px;
-    background: linear-gradient(135deg, var(--crimson-velvet) 0%, #9f1239 100%);
+    background: linear-gradient(135deg, #d11442 0%, #9f1239 100%);
     color: var(--snow-white);
     font-family: inherit;
     font-size: 0.96rem;
@@ -423,14 +530,14 @@ body {
     justify-content: center;
     gap: 10px;
     cursor: pointer;
-    box-shadow: 0 10px 28px rgba(190, 18, 60, 0.36);
+    box-shadow: 0 10px 28px rgba(190, 18, 60, 0.42);
     transition: transform 180ms var(--ease-expo), box-shadow 180ms ease, filter 180ms ease;
 }
 
 .unlock-button:hover:not(:disabled) {
     transform: translateY(-1px);
     filter: brightness(1.08);
-    box-shadow: 0 14px 32px rgba(225, 29, 72, 0.45);
+    box-shadow: 0 14px 34px rgba(225, 29, 72, 0.5);
 }
 
 .unlock-button:active:not(:disabled) {
@@ -456,14 +563,14 @@ body {
     font-size: 0.83rem;
     line-height: 1.5;
     color: #fda4af;
-    background: rgba(190, 18, 60, 0.22);
-    border: 1px solid rgba(253, 164, 175, 0.3);
+    background: rgba(190, 18, 60, 0.24);
+    border: 1px solid rgba(253, 164, 175, 0.34);
     border-radius: 12px;
     padding: 10px 14px;
 }
 
 .vault-footer {
-    margin-top: 22px;
+    margin-top: 20px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -508,13 +615,13 @@ body {
 
 .chat-header {
     flex-shrink: 0;
-    padding: 16px 22px;
+    padding: 10px 22px 15px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 14px;
-    background: rgba(11, 25, 55, 0.54);
-    border-bottom: 1px solid var(--glass-border);
+    background: linear-gradient(180deg, rgba(16, 33, 72, 0.45) 0%, rgba(10, 22, 50, 0.62) 100%);
+    border-bottom: 1px solid rgba(232, 201, 135, 0.24);
 }
 
 .chat-header__brand {
@@ -525,20 +632,20 @@ body {
 }
 
 .chat-header__emblem {
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
     border-radius: 13px;
     display: grid;
     place-items: center;
-    background: linear-gradient(145deg, rgba(232, 201, 135, 0.2), rgba(56, 189, 248, 0.14));
-    border: 1px solid rgba(232, 201, 135, 0.36);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(145deg, rgba(225, 29, 72, 0.32), rgba(232, 201, 135, 0.18));
+    border: 1px solid rgba(232, 201, 135, 0.45);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
 }
 
 .chat-header__emblem svg {
-    width: 22px;
-    height: 22px;
+    width: 28px;
+    height: 28px;
 }
 
 .chat-header__titles {
@@ -546,7 +653,7 @@ body {
 }
 
 .chat-header__title {
-    font-size: clamp(1rem, 2.2vw, 1.18rem);
+    font-size: clamp(1rem, 2.2vw, 1.2rem);
     font-weight: 700;
     letter-spacing: 0.03em;
     color: var(--snow-white);
@@ -556,20 +663,21 @@ body {
 }
 
 .chat-header__meta {
-    margin-top: 2px;
+    margin-top: 3px;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 7px;
     font-size: 0.74rem;
-    color: var(--frost-muted);
+    color: var(--gold-bright);
 }
 
 .status-dot {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #2dd4bf;
-    box-shadow: 0 0 8px rgba(45, 212, 191, 0.85);
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.9);
     animation: status-pulse 2.4s ease-in-out infinite;
 }
 
@@ -578,12 +686,22 @@ body {
     50% { opacity: 1; transform: scale(1.15); }
 }
 
+.countdown-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(190, 18, 60, 0.28);
+    border: 1px solid rgba(232, 201, 135, 0.34);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--gold-bright);
+}
+
 .lock-button {
     flex-shrink: 0;
     padding: 8px 13px;
     border-radius: 11px;
-    border: 1px solid rgba(214, 232, 255, 0.18);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(232, 201, 135, 0.26);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--frost-text);
     font-family: inherit;
     font-size: 0.76rem;
@@ -596,8 +714,8 @@ body {
 }
 
 .lock-button:hover {
-    background: rgba(225, 29, 72, 0.18);
-    border-color: rgba(253, 164, 175, 0.4);
+    background: rgba(225, 29, 72, 0.24);
+    border-color: rgba(253, 164, 175, 0.45);
     transform: translateY(-1px);
 }
 
@@ -628,12 +746,12 @@ body {
 }
 
 .chat-messages::-webkit-scrollbar-thumb {
-    background: rgba(232, 201, 135, 0.3);
+    background: rgba(232, 201, 135, 0.34);
     border-radius: 999px;
 }
 
 .chat-messages::-webkit-scrollbar-thumb:hover {
-    background: rgba(232, 201, 135, 0.5);
+    background: rgba(232, 201, 135, 0.55);
 }
 
 .msg-row {
@@ -663,24 +781,24 @@ body {
 
 .msg-bubble {
     max-width: min(84%, 600px);
-    padding: 14px 18px;
+    padding: 15px 18px;
     border-radius: 20px;
     font-size: 0.93rem;
     line-height: 1.72;
     word-break: break-word;
-    box-shadow: 0 12px 30px rgba(2, 6, 20, 0.26);
+    box-shadow: 0 12px 30px rgba(2, 6, 20, 0.28);
 }
 
 .msg-row--user .msg-bubble {
-    background: linear-gradient(135deg, rgba(190, 18, 60, 0.88) 0%, rgba(136, 19, 55, 0.92) 100%);
-    border: 1px solid rgba(250, 227, 175, 0.28);
+    background: linear-gradient(135deg, rgba(190, 18, 60, 0.92) 0%, rgba(136, 19, 55, 0.94) 100%);
+    border: 1px solid rgba(253, 233, 184, 0.34);
     border-bottom-right-radius: 6px;
     color: var(--snow-white);
 }
 
 .msg-row--bot .msg-bubble {
     background: var(--glass-elevated);
-    border: 1px solid var(--glass-border);
+    border: 1px solid rgba(232, 201, 135, 0.22);
     border-top-left-radius: 6px;
     color: var(--frost-text);
 }
@@ -697,25 +815,25 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.8rem;
+    font-size: 0.81rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--gold-bright);
 }
 
 .msg-sender__icon {
-    width: 22px;
-    height: 22px;
-    border-radius: 7px;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
     display: grid;
     place-items: center;
-    background: var(--gold-soft);
-    border: 1px solid rgba(232, 201, 135, 0.34);
+    background: linear-gradient(135deg, rgba(225, 29, 72, 0.28), rgba(232, 201, 135, 0.22));
+    border: 1px solid rgba(232, 201, 135, 0.42);
 }
 
 .msg-sender__icon svg {
-    width: 13px;
-    height: 13px;
+    width: 15px;
+    height: 15px;
 }
 
 .msg-tag {
@@ -723,14 +841,14 @@ body {
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 999px;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.28);
-    color: #bae6fd;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(110, 231, 183, 0.32);
+    color: #a7f3d0;
 }
 
 .msg-tag--fallback {
-    background: rgba(232, 201, 135, 0.14);
-    border-color: rgba(232, 201, 135, 0.3);
+    background: rgba(232, 201, 135, 0.16);
+    border-color: rgba(232, 201, 135, 0.34);
     color: var(--gold-bright);
 }
 
@@ -749,14 +867,14 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 12px;
+    margin-top: 13px;
 }
 
 .quick-chip {
-    padding: 7px 12px;
+    padding: 7px 13px;
     border-radius: 999px;
-    border: 1px solid rgba(214, 232, 255, 0.18);
-    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(232, 201, 135, 0.26);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--frost-text);
     font-family: inherit;
     font-size: 0.77rem;
@@ -765,13 +883,13 @@ body {
 }
 
 .quick-chip:hover {
-    border-color: rgba(232, 201, 135, 0.55);
-    background: rgba(232, 201, 135, 0.12);
+    border-color: rgba(253, 233, 184, 0.65);
+    background: linear-gradient(90deg, rgba(190, 18, 60, 0.24), rgba(232, 201, 135, 0.16));
     transform: translateY(-1px);
 }
 
 /* =========================================================
-   5. 北極アストロラーベ＆オーロラ思考中アニメーション
+   5. 北極スノードーム＆聖夜ソリレーダー 思考中アニメーション
    ========================================================= */
 .thinking-bubble {
     display: flex;
@@ -781,18 +899,20 @@ body {
     max-width: min(88%, 520px);
     border-radius: 20px;
     border-top-left-radius: 6px;
-    background: linear-gradient(135deg, rgba(16, 36, 76, 0.82), rgba(10, 24, 52, 0.86));
-    border: 1px solid rgba(232, 201, 135, 0.32);
-    box-shadow: 0 14px 36px rgba(2, 6, 20, 0.35);
+    background: linear-gradient(135deg, rgba(18, 38, 82, 0.84), rgba(14, 24, 52, 0.88));
+    border: 1px solid rgba(232, 201, 135, 0.38);
+    box-shadow: 0 14px 36px rgba(2, 6, 20, 0.36);
 }
 
 .polar-compass {
     position: relative;
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
     flex-shrink: 0;
     display: grid;
     place-items: center;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(232, 201, 135, 0.14) 0%, rgba(225, 29, 72, 0.08) 70%, transparent 100%);
 }
 
 .polar-compass__outer {
@@ -801,22 +921,22 @@ body {
     border-radius: 50%;
     border: 1.5px solid transparent;
     border-top-color: var(--gold-bright);
-    border-right-color: rgba(56, 189, 248, 0.75);
-    animation: compass-spin-cw 2.6s linear infinite;
+    border-right-color: rgba(244, 63, 94, 0.8);
+    animation: compass-spin-cw 2.4s linear infinite;
 }
 
 .polar-compass__inner {
     position: absolute;
     inset: 6px;
     border-radius: 50%;
-    border: 1px dashed rgba(232, 201, 135, 0.55);
-    animation: compass-spin-ccw 4.8s linear infinite;
+    border: 1px dashed rgba(232, 201, 135, 0.6);
+    animation: compass-spin-ccw 4.4s linear infinite;
 }
 
 .polar-compass__orbit {
     position: absolute;
     inset: -2px;
-    animation: compass-spin-cw 3.4s linear infinite;
+    animation: compass-spin-cw 3.2s linear infinite;
 }
 
 .polar-compass__orbit::before {
@@ -824,18 +944,18 @@ body {
     position: absolute;
     top: 1px;
     left: 50%;
-    width: 5px;
-    height: 5px;
-    margin-left: -2.5px;
+    width: 6px;
+    height: 6px;
+    margin-left: -3px;
     border-radius: 50%;
-    background: #38bdf8;
-    box-shadow: 0 0 10px rgba(56, 189, 248, 0.95);
+    background: #fde68a;
+    box-shadow: 0 0 10px rgba(253, 230, 138, 0.95);
 }
 
 .polar-compass__core {
-    width: 16px;
-    height: 16px;
-    animation: star-pulse 1.6s ease-in-out infinite alternate;
+    width: 17px;
+    height: 17px;
+    animation: star-pulse 1.5s ease-in-out infinite alternate;
 }
 
 @keyframes compass-spin-cw {
@@ -847,8 +967,8 @@ body {
 }
 
 @keyframes star-pulse {
-    0% { transform: scale(0.86); opacity: 0.75; }
-    100% { transform: scale(1.16); opacity: 1; }
+    0% { transform: scale(0.86); opacity: 0.78; }
+    100% { transform: scale(1.18); opacity: 1; }
 }
 
 .thinking-copy {
@@ -883,29 +1003,23 @@ body {
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: #38bdf8;
+    background: #fb7185;
     animation: dot-wave 1.35s ease-in-out infinite;
 }
 
 .aurora-dots span:nth-child(2) {
-    background: #2dd4bf;
+    background: var(--gold-bright);
     animation-delay: 0.18s;
 }
 
 .aurora-dots span:nth-child(3) {
-    background: var(--gold-champagne);
+    background: #6ee7b7;
     animation-delay: 0.36s;
 }
 
 @keyframes dot-wave {
-    0%, 80%, 100% {
-        opacity: 0.3;
-        transform: translateY(0) scale(0.85);
-    }
-    40% {
-        opacity: 1;
-        transform: translateY(-3px) scale(1.15);
-    }
+    0%, 80%, 100% { opacity: 0.3; transform: translateY(0) scale(0.85); }
+    40% { opacity: 1; transform: translateY(-3px) scale(1.15); }
 }
 
 /* =========================================================
@@ -914,8 +1028,8 @@ body {
 .chat-composer {
     flex-shrink: 0;
     padding: 14px 20px max(16px, env(safe-area-inset-bottom));
-    background: rgba(7, 17, 38, 0.72);
-    border-top: 1px solid var(--glass-border);
+    background: rgba(6, 15, 36, 0.76);
+    border-top: 1px solid rgba(232, 201, 135, 0.22);
 }
 
 .composer-box {
@@ -925,13 +1039,13 @@ body {
     padding: 8px 8px 8px 14px;
     border-radius: 18px;
     background: var(--glass-input);
-    border: 1px solid rgba(214, 232, 255, 0.18);
+    border: 1px solid rgba(232, 201, 135, 0.24);
     transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .composer-box:focus-within {
-    border-color: rgba(232, 201, 135, 0.6);
-    box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.15);
+    border-color: rgba(253, 233, 184, 0.65);
+    box-shadow: 0 0 0 3px rgba(232, 201, 135, 0.16);
 }
 
 .composer-input {
@@ -965,14 +1079,14 @@ body {
     flex-shrink: 0;
     width: 44px;
     height: 44px;
-    border: 1px solid rgba(250, 227, 175, 0.35);
+    border: 1px solid rgba(253, 233, 184, 0.42);
     border-radius: 13px;
-    background: linear-gradient(135deg, var(--crimson-velvet) 0%, #9f1239 100%);
+    background: linear-gradient(135deg, #d11442 0%, #9f1239 100%);
     color: var(--snow-white);
     display: grid;
     place-items: center;
     cursor: pointer;
-    box-shadow: 0 8px 20px rgba(190, 18, 60, 0.34);
+    box-shadow: 0 8px 20px rgba(190, 18, 60, 0.36);
     transition: transform 180ms var(--ease-expo), filter 180ms ease, opacity 180ms ease;
 }
 
@@ -1039,8 +1153,13 @@ body {
         height: auto;
     }
 
+    .holly-corner {
+        width: 44px;
+        height: 44px;
+    }
+
     .chat-header {
-        padding: 12px 14px;
+        padding: 8px 14px 12px;
         gap: 10px;
     }
 
@@ -1050,6 +1169,11 @@ body {
         border-radius: 10px;
     }
 
+    .chat-header__emblem svg {
+        width: 23px;
+        height: 23px;
+    }
+
     .chat-header__title {
         font-size: 0.96rem;
     }
@@ -1057,10 +1181,6 @@ body {
     .lock-button {
         padding: 7px 10px;
         font-size: 0.72rem;
-    }
-
-    .composer-input {
-        font-size: 0.88rem;
     }
 
     .chat-messages {
@@ -1078,6 +1198,10 @@ body {
         padding: 10px 12px max(12px, env(safe-area-inset-bottom));
     }
 
+    .composer-input {
+        font-size: 0.88rem;
+    }
+
     .composer-meta__hint {
         display: none;
     }
@@ -1089,7 +1213,10 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     .stars-layer,
+    .christmas-moon__halo,
     .aurora-curtain,
+    .village-lights,
+    .bulb,
     .vault-crest__ring,
     .status-dot,
     .polar-compass__outer,
