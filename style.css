@@ -857,6 +857,8 @@ body {
 }
 
 .msg-row--bot {
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: flex-start;
 }
 
@@ -1006,6 +1008,46 @@ body {
 .msg-search-footer--offline {
     color: #fda4af;
     border-top-color: rgba(251, 113, 133, 0.24);
+}
+
+.msg-cache-bar {
+    margin-top: 6px;
+    padding-left: 4px;
+    max-width: min(84%, 600px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.cache-note-label {
+    font-size: 0.7rem;
+    color: var(--frost-muted);
+    letter-spacing: 0.01em;
+}
+
+.cache-refresh-btn {
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(234, 242, 252, 0.28);
+    background: rgba(248, 251, 255, 0.08);
+    color: var(--snow-white);
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+
+.cache-refresh-btn:not(:disabled):hover {
+    background: rgba(248, 251, 255, 0.16);
+    border-color: rgba(248, 251, 255, 0.44);
+}
+
+.cache-refresh-btn:disabled {
+    opacity: 0.74;
+    cursor: default;
+    color: var(--frost-muted);
 }
 
 /* クイック質問チップ */
@@ -1493,6 +1535,10 @@ body {
         max-width: 90%;
         padding: 12px 15px;
         font-size: 0.9rem;
+    }
+
+    .msg-cache-bar {
+        max-width: 90%;
     }
 
     .thinking-bubble {

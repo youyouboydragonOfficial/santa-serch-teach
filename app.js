@@ -10,7 +10,7 @@
     const HKDF_INFO = "santa-vault-unlock-v1";
     const RETRY_WINDOW_MS = 5_000;
     const CONNECT_TIMEOUT_MS = 7_500;
-    const STREAM_IDLE_TIMEOUT_MS = 22_000;
+    const STREAM_IDLE_TIMEOUT_MS = 28_000;
 
     // =========================================================================
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
@@ -1319,6 +1319,10 @@
         const bubble = document.createElement("div");
         bubble.className = "msg-bubble";
 
+        let tagEl = null;
+        let qBarEl = null;
+        let footerEl = null;
+
         if (sender === "bot") {
             const header = document.createElement("div");
             header.className = "msg-header";
@@ -1338,33 +1342,35 @@
             header.appendChild(senderLabel);
 
             if (meta.badge) {
-                const tag = document.createElement("span");
-                tag.className = meta.isFallback
+                tagEl = document.createElement("span");
+                tagEl.className = meta.isFallback
                     ? "msg-tag msg-tag--fallback"
-                    : meta.isGrounded
+                    : meta.isGrounded || meta.fromCache
                     ? "msg-tag msg-tag--grounded"
                     : meta.isEmpathy
                     ? "msg-tag msg-tag--empathy"
                     : meta.isLocal
                     ? "msg-tag msg-tag--local"
                     : "msg-tag";
-                tag.textContent = meta.badge;
-                header.appendChild(tag);
+                tagEl.textContent = meta.badge;
+                header.appendChild(tagEl);
             }
 
             bubble.appendChild(header);
 
+            qBarEl = document.createElement("div");
+            qBarEl.className = "search-queries-bar";
             if (Array.isArray(meta.searchQueries) && meta.searchQueries.length > 0) {
-                const qBar = document.createElement("div");
-                qBar.className = "search-queries-bar";
                 for (const q of meta.searchQueries) {
                     const pill = document.createElement("span");
                     pill.className = "search-query-pill";
                     pill.textContent = `🔍 ${q}`;
-                    qBar.appendChild(pill);
+                    qBarEl.appendChild(pill);
                 }
-                bubble.appendChild(qBar);
+            } else {
+                qBarEl.hidden = true;
             }
+            bubble.appendChild(qBarEl);
         }
 
         const body = document.createElement("p");
@@ -1374,13 +1380,114 @@
         bubble.appendChild(body);
 
         if (sender === "bot" && meta.searchFooterText) {
-            const footer = document.createElement("div");
-            footer.className = `msg-search-footer ${meta.searchFooterClass || "msg-search-footer--local"}`;
-            footer.textContent = meta.searchFooterText;
-            bubble.appendChild(footer);
+            footerEl = document.createElement("div");
+            footerEl.className = `msg-search-footer ${meta.searchFooterClass || "msg-search-footer--local"}`;
+            footerEl.textContent = meta.searchFooterText;
+            bubble.appendChild(footerEl);
         }
 
         row.appendChild(bubble);
+
+        if (sender === "bot" && (meta.fromCache || meta.isGrounded) && meta.refreshContext) {
+            const cacheBar = document.createElement("div");
+            cacheBar.className = "msg-cache-bar";
+
+            let cacheNote = null;
+            if (meta.fromCache) {
+                cacheNote = document.createElement("span");
+                cacheNote.className = "cache-note-label";
+                cacheNote.textContent = "※過去の検索データから回答";
+                cacheBar.appendChild(cacheNote);
+            }
+
+            const refreshBtn = document.createElement("button");
+            refreshBtn.type = "button";
+            refreshBtn.className = "cache-refresh-btn";
+            refreshBtn.textContent = "🔄 情報が古い・微妙に違う（再検索する）";
+            refreshBtn.addEventListener("click", async () => {
+                if (refreshBtn.disabled || isSending || !authSession.token || !authSession.aesKey) {
+                    return;
+                }
+                isSending = true;
+                refreshBtn.disabled = true;
+                refreshBtn.textContent = "最新の情報を調べ直しています…";
+                if (chatRefs) {
+                    chatRefs.sendButton.disabled = true;
+                }
+
+                try {
+                    const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
+                        history: meta.refreshContext.history,
+                        judgment: meta.refreshContext.judgment,
+                        forceRefresh: true,
+                    });
+                    const refreshed = await fetchWorkerChatStream(encryptedPayload, {
+                        connectTimeoutMs: CONNECT_TIMEOUT_MS,
+                    });
+                    const newReply = refreshed.replyText;
+                    const newDec = refreshed.decrypted;
+
+                    body.textContent = newReply;
+                    if (
+                        typeof meta.botHistoryIndex === "number" &&
+                        chatHistory[meta.botHistoryIndex]?.role === "model"
+                    ) {
+                        chatHistory[meta.botHistoryIndex].parts[0].text = newReply;
+                    }
+
+                    if (cacheNote) {
+                        cacheNote.remove();
+                        cacheNote = null;
+                    }
+                    if (tagEl) {
+                        tagEl.className = "msg-tag msg-tag--grounded";
+                        tagEl.textContent = newDec.grounded
+                            ? "🌐 最新情報に更新済み"
+                            : "🔎 通常AIで再取得";
+                    }
+                    if (qBarEl) {
+                        qBarEl.replaceChildren();
+                        const newQueries = Array.isArray(newDec.searchQueries) ? newDec.searchQueries : [];
+                        if (newQueries.length > 0) {
+                            for (const q of newQueries) {
+                                const pill = document.createElement("span");
+                                pill.className = "search-query-pill";
+                                pill.textContent = `🔍 ${q}`;
+                                qBarEl.appendChild(pill);
+                            }
+                            qBarEl.hidden = false;
+                        } else {
+                            qBarEl.hidden = true;
+                        }
+                    }
+                    if (footerEl) {
+                        footerEl.className = newDec.grounded
+                            ? "msg-search-footer msg-search-footer--used"
+                            : "msg-search-footer msg-search-footer--attempted";
+                        footerEl.textContent = newDec.grounded
+                            ? "🌐 ネット検索：再検索で最新情報へ更新しました"
+                            : "🔎 ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新";
+                    }
+
+                    refreshBtn.textContent = "✅ 最新情報に更新しました";
+                    refreshBtn.disabled = true;
+                } catch (err) {
+                    if (err?.code === "AUTH_EXPIRED") {
+                        lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                        return;
+                    }
+                    refreshBtn.textContent = "⚠️ 再検索に失敗・もう一度試す";
+                    refreshBtn.disabled = false;
+                } finally {
+                    isSending = false;
+                    updateCounterAndButton();
+                }
+            });
+
+            cacheBar.appendChild(refreshBtn);
+            row.appendChild(cacheBar);
+        }
+
         chatRefs.messages.appendChild(row);
         row.scrollIntoView({ behavior: "smooth", block: "end" });
     }
@@ -1938,6 +2045,145 @@
         }
     }
 
+    async function fetchWorkerChatStream(encryptedPayload, { connectTimeoutMs, onPhase, onSlowNotice } = {}) {
+        const attemptCtrl = new AbortController();
+        let idleTimer = null;
+        const resetIdleTimer = () => {
+            if (idleTimer) clearTimeout(idleTimer);
+            idleTimer = setTimeout(() => attemptCtrl.abort("STREAM_IDLE_TIMEOUT"), STREAM_IDLE_TIMEOUT_MS);
+        };
+        const connectTimer = setTimeout(() => attemptCtrl.abort("CLIENT_CONNECT_TIMEOUT"), connectTimeoutMs || CONNECT_TIMEOUT_MS);
+        const slowTimer = typeof onSlowNotice === "function" ? setTimeout(onSlowNotice, 4_500) : null;
+
+        try {
+            const bodyPayload = {
+                action: "chat",
+                iv: encryptedPayload.iv,
+                ciphertext: encryptedPayload.ciphertext,
+            };
+            const response = await fetch(WORKER_URL, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${authSession.token}`,
+                },
+                body: JSON.stringify(bodyPayload),
+                signal: attemptCtrl.signal,
+            });
+            clearTimeout(connectTimer);
+
+            if (response.status === 401) {
+                const authErr = new Error("AUTH_EXPIRED");
+                authErr.code = "AUTH_EXPIRED";
+                authErr.retryable = false;
+                throw authErr;
+            }
+            if (response.status === 429) {
+                const quotaErr = new Error("RATE_LIMITED");
+                quotaErr.code = "RATE_LIMITED";
+                quotaErr.retryable = false;
+                throw quotaErr;
+            }
+            if (response.status === 400 || response.status === 403) {
+                const badErr = new Error(`HTTP_${response.status}`);
+                badErr.retryable = false;
+                throw badErr;
+            }
+            if (!response.ok) {
+                const srvErr = new Error(`HTTP_${response.status}`);
+                srvErr.retryable = true;
+                throw srvErr;
+            }
+
+            resetIdleTimer();
+            let finalResult = null;
+            const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
+
+            if (contentType.includes("application/x-ndjson") && response.body) {
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = "";
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    resetIdleTimer();
+                    buffer += decoder.decode(value, { stream: true });
+
+                    let newlineIndex;
+                    while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
+                        const line = buffer.slice(0, newlineIndex).trim();
+                        buffer = buffer.slice(newlineIndex + 1);
+                        if (!line) continue;
+
+                        const evt = JSON.parse(line);
+                        if (evt?.type === "phase" && typeof onPhase === "function") {
+                            await onPhase(evt.mode, Boolean(evt.fallback));
+                        } else if (evt?.type === "result") {
+                            finalResult = evt;
+                        }
+                    }
+                }
+
+                const tail = buffer.trim();
+                if (tail) {
+                    const evt = JSON.parse(tail);
+                    if (evt?.type === "phase" && typeof onPhase === "function") {
+                        await onPhase(evt.mode, Boolean(evt.fallback));
+                    } else if (evt?.type === "result") {
+                        finalResult = evt;
+                    }
+                }
+            } else {
+                finalResult = await response.json();
+            }
+
+            if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
+                if (finalResult?.status === 429) {
+                    const rateErr = new Error("RATE_LIMITED");
+                    rateErr.code = "RATE_LIMITED";
+                    rateErr.retryable = false;
+                    throw rateErr;
+                }
+                if (finalResult?.ok === false && finalResult.status >= 500) {
+                    const upErr = new Error("UPSTREAM_UNAVAILABLE");
+                    upErr.code = "UPSTREAM_UNAVAILABLE";
+                    upErr.retryable = false;
+                    throw upErr;
+                }
+                const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
+                badPayloadErr.retryable = false;
+                throw badPayloadErr;
+            }
+
+            const decrypted = await decryptJsonPayload(
+                authSession.aesKey,
+                finalResult.iv,
+                finalResult.ciphertext
+            );
+
+            const replyText = String(decrypted?.reply || "").trim();
+            if (!replyText) {
+                const emptyErr = new Error("EMPTY_REPLY");
+                emptyErr.retryable = true;
+                throw emptyErr;
+            }
+
+            return { decrypted, replyText };
+        } catch (err) {
+            if (err && typeof err === "object" && err.retryable === false) {
+                throw err;
+            }
+            const retryErr = err instanceof Error ? err : new Error("RETRYABLE_NETWORK_ERROR");
+            retryErr.retryable = true;
+            throw retryErr;
+        } finally {
+            clearTimeout(connectTimer);
+            if (idleTimer) clearTimeout(idleTimer);
+            if (slowTimer) clearTimeout(slowTimer);
+        }
+    }
+
     async function sendMessage() {
         if (!chatRefs || isSending || !authSession.token || !authSession.aesKey) return;
 
@@ -2021,149 +2267,18 @@
             thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
         };
 
-        const runSingleChatAttempt = async (encryptedPayload, connectTimeoutMs, enableSlowNotice) => {
-            const attemptCtrl = new AbortController();
-            let idleTimer = null;
-            const resetIdleTimer = () => {
-                if (idleTimer) clearTimeout(idleTimer);
-                idleTimer = setTimeout(() => attemptCtrl.abort("STREAM_IDLE_TIMEOUT"), STREAM_IDLE_TIMEOUT_MS);
-            };
-            const connectTimer = setTimeout(() => attemptCtrl.abort("CLIENT_CONNECT_TIMEOUT"), connectTimeoutMs);
-            const slowTimer = enableSlowNotice
-                ? setTimeout(() => {
-                      if (activeMode !== "retrying") {
-                          setThinkingPhase(thinkingRow, activeMode, false, judgment.intent, { slowNotice: true });
+        const runSingleChatAttempt = (encryptedPayload, connectTimeoutMs, enableSlowNotice) =>
+            fetchWorkerChatStream(encryptedPayload, {
+                connectTimeoutMs,
+                onPhase: switchPhaseWithDwell,
+                onSlowNotice: enableSlowNotice
+                    ? () => {
+                          if (activeMode !== "retrying") {
+                              setThinkingPhase(thinkingRow, activeMode, false, judgment.intent, { slowNotice: true });
+                          }
                       }
-                  }, 4_500)
-                : null;
-
-            try {
-                const response = await fetch(WORKER_URL, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${authSession.token}`,
-                    },
-                    body: JSON.stringify({
-                        action: "chat",
-                        iv: encryptedPayload.iv,
-                        ciphertext: encryptedPayload.ciphertext,
-                    }),
-                    signal: attemptCtrl.signal,
-                });
-                clearTimeout(connectTimer);
-
-                if (response.status === 401) {
-                    const authErr = new Error("AUTH_EXPIRED");
-                    authErr.code = "AUTH_EXPIRED";
-                    authErr.retryable = false;
-                    throw authErr;
-                }
-                if (response.status === 429) {
-                    const quotaErr = new Error("RATE_LIMITED");
-                    quotaErr.code = "RATE_LIMITED";
-                    quotaErr.retryable = false;
-                    throw quotaErr;
-                }
-                if (response.status === 400 || response.status === 403) {
-                    const badErr = new Error(`HTTP_${response.status}`);
-                    badErr.retryable = false;
-                    throw badErr;
-                }
-                if (!response.ok) {
-                    const srvErr = new Error(`HTTP_${response.status}`);
-                    srvErr.retryable = true;
-                    throw srvErr;
-                }
-
-                resetIdleTimer();
-                let finalResult = null;
-                const contentType = (response.headers.get("Content-Type") || "").toLowerCase();
-
-                if (contentType.includes("application/x-ndjson") && response.body) {
-                    const reader = response.body.getReader();
-                    const decoder = new TextDecoder();
-                    let buffer = "";
-
-                    while (true) {
-                        const { value, done } = await reader.read();
-                        if (done) break;
-                        resetIdleTimer();
-                        buffer += decoder.decode(value, { stream: true });
-
-                        let newlineIndex;
-                        while ((newlineIndex = buffer.indexOf("\n")) !== -1) {
-                            const line = buffer.slice(0, newlineIndex).trim();
-                            buffer = buffer.slice(newlineIndex + 1);
-                            if (!line) continue;
-
-                            const evt = JSON.parse(line);
-                            if (evt?.type === "phase") {
-                                await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
-                            } else if (evt?.type === "result") {
-                                finalResult = evt;
-                            }
-                        }
-                    }
-
-                    const tail = buffer.trim();
-                    if (tail) {
-                        const evt = JSON.parse(tail);
-                        if (evt?.type === "phase") {
-                            await switchPhaseWithDwell(evt.mode, Boolean(evt.fallback));
-                        } else if (evt?.type === "result") {
-                            finalResult = evt;
-                        }
-                    }
-                } else {
-                    finalResult = await response.json();
-                }
-
-                if (!finalResult || finalResult.ok === false || !finalResult?.encrypted || !finalResult?.iv || !finalResult?.ciphertext) {
-                    if (finalResult?.status === 429) {
-                        const rateErr = new Error("RATE_LIMITED");
-                        rateErr.code = "RATE_LIMITED";
-                        rateErr.retryable = false;
-                        throw rateErr;
-                    }
-                    if (finalResult?.ok === false && finalResult.status >= 500) {
-                        const upErr = new Error("UPSTREAM_UNAVAILABLE");
-                        upErr.code = "UPSTREAM_UNAVAILABLE";
-                        upErr.retryable = false;
-                        throw upErr;
-                    }
-                    const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
-                    badPayloadErr.retryable = false;
-                    throw badPayloadErr;
-                }
-
-                const decrypted = await decryptJsonPayload(
-                    authSession.aesKey,
-                    finalResult.iv,
-                    finalResult.ciphertext
-                );
-
-                const replyText = String(decrypted?.reply || "").trim();
-                if (!replyText) {
-                    const emptyErr = new Error("EMPTY_REPLY");
-                    emptyErr.retryable = true;
-                    throw emptyErr;
-                }
-
-                return { decrypted, replyText };
-            } catch (err) {
-                if (err && typeof err === "object" && err.retryable === false) {
-                    throw err;
-                }
-                const retryErr = err instanceof Error ? err : new Error("RETRYABLE_NETWORK_ERROR");
-                retryErr.retryable = true;
-                throw retryErr;
-            } finally {
-                clearTimeout(connectTimer);
-                if (idleTimer) clearTimeout(idleTimer);
-                if (slowTimer) clearTimeout(slowTimer);
-            }
-        };
+                    : null,
+            });
 
         try {
             const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
@@ -2222,10 +2337,13 @@
             thinkingRow.remove();
 
             const isGrounded = Boolean(decrypted.grounded);
+            const isFromCache = Boolean(decrypted.fromCache);
             const searchAttempted = Boolean(decrypted.searchAttempted);
             const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
             let badge = "📖 検索なし・北極の知恵で回答";
-            if (isGrounded) {
+            if (isFromCache) {
+                badge = "💾 過去の検索キャッシュ";
+            } else if (isGrounded) {
                 badge = "🌐 ネット検索で回答";
             } else if (resolvedIntent === "santa_thoughts") {
                 badge = "💌 想いに寄り添って回答";
@@ -2235,7 +2353,10 @@
 
             let searchFooterText = "📖 ネット検索：していません（検索API未消費・AIのみで回答）";
             let searchFooterClass = "msg-search-footer--local";
-            if (isGrounded) {
+            if (isFromCache) {
+                searchFooterText = "💾 ネット検索：保存済みキャッシュから回答（API未消費）";
+                searchFooterClass = "msg-search-footer--used";
+            } else if (isGrounded) {
                 searchFooterText = "🌐 ネット検索：実施しました（最新情報をもとに回答）";
                 searchFooterClass = "msg-search-footer--used";
             } else if (searchAttempted) {
@@ -2243,19 +2364,30 @@
                 searchFooterClass = "msg-search-footer--attempted";
             }
 
+            chatHistory.push({
+                role: "model",
+                parts: [{ text: replyText }],
+            });
+            const botHistoryIndex = chatHistory.length - 1;
+
             appendMessageBubble(replyText, "bot", {
                 badge,
                 isGrounded,
-                isEmpathy: !isGrounded && resolvedIntent === "santa_thoughts",
-                isLocal: !isGrounded && resolvedIntent !== "santa_thoughts",
+                fromCache: isFromCache,
+                isEmpathy: !isGrounded && !isFromCache && resolvedIntent === "santa_thoughts",
+                isLocal: !isGrounded && !isFromCache && resolvedIntent !== "santa_thoughts",
                 searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
                 searchFooterText,
                 searchFooterClass,
                 isFallback: false,
-            });
-            chatHistory.push({
-                role: "model",
-                parts: [{ text: replyText }],
+                botHistoryIndex,
+                refreshContext:
+                    isFromCache || isGrounded
+                        ? {
+                              history: recentHistory,
+                              judgment,
+                          }
+                        : null,
             });
         } catch (err) {
             if (err?.code === "AUTH_EXPIRED") {
