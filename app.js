@@ -922,6 +922,106 @@
         return svg;
     }
 
+    function buildUiIconSvg(name, sizeClass = "") {
+        const svg = createSvgElement("svg", {
+            viewBox: "0 0 24 24",
+            fill: "none",
+            stroke: "currentColor",
+            "stroke-width": "1.9",
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round",
+            class: sizeClass ? `ui-icon ${sizeClass}` : "ui-icon",
+            "aria-hidden": "true",
+        });
+
+        switch (name) {
+            case "globe-search":
+                svg.appendChild(createSvgElement("circle", { cx: "10", cy: "10", r: "6.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M3.8 10h12.4M10 3.5c2 2 2 11 0 13M10 3.5c-2 2-2 11 0 13" }));
+                svg.appendChild(createSvgElement("circle", { cx: "16.5", cy: "16.5", r: "3.2", fill: "#0b1a36" }));
+                svg.appendChild(createSvgElement("path", { d: "M19 19l2.6 2.6" }));
+                break;
+            case "refresh-search":
+                svg.appendChild(createSvgElement("path", { d: "M20 11a8 8 0 0 0-14.5-4.5M4 4v3.5h3.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M4 13a8 8 0 0 0 14.5 4.5M20 20v-3.5h-3.5" }));
+                svg.appendChild(createSvgElement("circle", { cx: "11.5", cy: "11.5", r: "2.8" }));
+                svg.appendChild(createSvgElement("path", { d: "M13.6 13.6l2 2" }));
+                break;
+            case "rethink":
+                svg.appendChild(createSvgElement("path", { d: "M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7Z", fill: "currentColor", "fill-opacity": "0.2" }));
+                svg.appendChild(createSvgElement("path", { d: "M18.5 14l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M6 15.5a5.5 5.5 0 0 0 5.5 5.5c1.8 0 3.4-.8 4.4-2.1" }));
+                break;
+            case "query-lens":
+                svg.appendChild(createSvgElement("circle", { cx: "10.5", cy: "10.5", r: "6" }));
+                svg.appendChild(createSvgElement("path", { d: "M15.2 15.2l5 5" }));
+                svg.appendChild(createSvgElement("path", { d: "M10.5 7.5v2M9.5 8.5h2", "stroke-width": "1.5" }));
+                break;
+            case "vault-cache":
+                svg.appendChild(createSvgElement("rect", { x: "3.5", y: "5", width: "17", height: "14", rx: "2.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M3.5 10h17M9 14.5h6" }));
+                svg.appendChild(createSvgElement("circle", { cx: "7.5", cy: "7.5", r: "0.9", fill: "currentColor" }));
+                break;
+            case "book":
+                svg.appendChild(createSvgElement("path", { d: "M4 5.5C4 4.7 4.7 4 5.5 4H12v15.5H5.5A1.5 1.5 0 0 0 4 21z" }));
+                svg.appendChild(createSvgElement("path", { d: "M20 5.5C20 4.7 19.3 4 18.5 4H12v15.5h6.5a1.5 1.5 0 0 1 1.5 1.5z" }));
+                svg.appendChild(createSvgElement("path", { d: "M7.5 8.5h2M14.5 8.5h2" }));
+                break;
+            case "heart-mail":
+                svg.appendChild(createSvgElement("rect", { x: "3", y: "5.5", width: "18", height: "13", rx: "2.2" }));
+                svg.appendChild(createSvgElement("path", { d: "M4 7l8 6 8-6" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 15.2l-1.4-1.3a1 1 0 0 1 1.4-1.4l.1.1.1-.1a1 1 0 0 1 1.4 1.4Z", fill: "currentColor" }));
+                break;
+            case "tree-star":
+                svg.appendChild(createSvgElement("path", { d: "M12 3l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 10l-5.5 7h11Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 17v4" }));
+                break;
+            case "search-pause":
+                svg.appendChild(createSvgElement("circle", { cx: "10.5", cy: "10.5", r: "6" }));
+                svg.appendChild(createSvgElement("path", { d: "M15.2 15.2l4.8 4.8" }));
+                svg.appendChild(createSvgElement("path", { d: "M9.3 8.3v4.4M11.7 8.3v4.4" }));
+                break;
+            case "check-spark":
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "8.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M8.5 12.3l2.4 2.4 4.8-4.8" }));
+                break;
+            case "warn-tri":
+                svg.appendChild(createSvgElement("path", { d: "M12 4L3.5 19h17Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 10v4M12 16.8v.2" }));
+                break;
+            case "fallback-sleigh":
+                svg.appendChild(createSvgElement("rect", { x: "4", y: "9", width: "16", height: "11", rx: "2" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 9v11M4 13.5h16M12 9c-1.8 0-3-1.2-3-2.5S10.2 4 12 6c1.8-2 3-1 3 .5S13.8 9 12 9z" }));
+                break;
+            case "lantern":
+                svg.appendChild(createSvgElement("path", { d: "M9 6h6M8.5 9h7l1 8h-9Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 3v3M10 19h4M12 12v2" }));
+                break;
+            case "antenna":
+                svg.appendChild(createSvgElement("path", { d: "M12 11v9M8.5 20h7" }));
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "10", r: "1.4", fill: "currentColor" }));
+                svg.appendChild(createSvgElement("path", { d: "M7.8 6.5a6 6 0 0 1 8.4 0M5.2 4a9.5 9.5 0 0 1 13.6 0" }));
+                break;
+            default:
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
+                break;
+        }
+        return svg;
+    }
+
+    function setIconLabel(el, iconName, text, sizeClass = "") {
+        if (!el) return;
+        el.replaceChildren();
+        if (iconName) {
+            el.appendChild(buildUiIconSvg(iconName, sizeClass));
+        }
+        const span = document.createElement("span");
+        span.className = "ui-icon-text";
+        span.textContent = text;
+        el.appendChild(span);
+    }
+
     function buildSantaSearchSvg() {
         const svg = createSvgElement("svg", {
             viewBox: "0 0 96 62",
@@ -1353,7 +1453,7 @@
                     : meta.isLocal
                     ? "msg-tag msg-tag--local"
                     : "msg-tag";
-                tagEl.textContent = meta.badge;
+                setIconLabel(tagEl, meta.badgeIcon || "", meta.badge, "ui-icon--sm");
                 header.appendChild(tagEl);
             }
 
@@ -1365,7 +1465,7 @@
                 for (const q of meta.searchQueries) {
                     const pill = document.createElement("span");
                     pill.className = "search-query-pill";
-                    pill.textContent = `🔍 ${q}`;
+                    setIconLabel(pill, "query-lens", q, "ui-icon--sm");
                     qBarEl.appendChild(pill);
                 }
             } else {
@@ -1383,13 +1483,13 @@
         if (sender === "bot" && meta.searchFooterText) {
             footerEl = document.createElement("div");
             footerEl.className = `msg-search-footer ${meta.searchFooterClass || "msg-search-footer--local"}`;
-            footerEl.textContent = meta.searchFooterText;
+            setIconLabel(footerEl, meta.searchFooterIcon || "", meta.searchFooterText, "ui-icon--sm");
             bubble.appendChild(footerEl);
         }
 
         row.appendChild(bubble);
 
-        if (sender === "bot" && (meta.fromCache || meta.isGrounded) && meta.refreshContext) {
+        if (sender === "bot" && !meta.isFallback && meta.refreshContext) {
             const cacheBar = document.createElement("div");
             cacheBar.className = "msg-cache-bar";
 
@@ -1397,21 +1497,39 @@
             if (meta.fromCache) {
                 cacheNote = document.createElement("span");
                 cacheNote.className = "cache-note-label";
-                cacheNote.textContent = "※過去の検索データから回答";
+                cacheNote.textContent =
+                    meta.cacheSource === "ai"
+                        ? "※過去のAI回答データから回答"
+                        : "※過去の検索データから回答";
                 cacheBar.appendChild(cacheNote);
             }
 
-            const refreshBtn = document.createElement("button");
-            refreshBtn.type = "button";
-            refreshBtn.className = "cache-refresh-btn";
-            refreshBtn.textContent = "🔄 情報が古い・微妙に違う（再検索する）";
-            refreshBtn.addEventListener("click", async () => {
-                if (refreshBtn.disabled || isSending || !authSession.token || !authSession.aesKey) {
+            const actionButtons = [];
+            const lockBarButtons = (locked) => {
+                for (const btn of actionButtons) {
+                    if (btn.dataset.completed === "true") {
+                        btn.disabled = true;
+                    } else {
+                        btn.disabled = locked;
+                    }
+                }
+            };
+
+            const runBubbleAction = async ({
+                button,
+                loadingIcon,
+                loadingLabel,
+                failIcon,
+                failLabel,
+                extraPayload,
+                onSuccess,
+            }) => {
+                if (button.disabled || isSending || !authSession.token || !authSession.aesKey) {
                     return;
                 }
                 isSending = true;
-                refreshBtn.disabled = true;
-                refreshBtn.textContent = "最新の情報を調べ直しています…";
+                lockBarButtons(true);
+                setIconLabel(button, loadingIcon, loadingLabel, "ui-icon--sm");
                 if (chatRefs) {
                     chatRefs.sendButton.disabled = true;
                     if (chatRefs.searchToggleButton) {
@@ -1423,7 +1541,7 @@
                     const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                         history: meta.refreshContext.history,
                         judgment: meta.refreshContext.judgment,
-                        forceRefresh: true,
+                        ...extraPayload,
                     });
                     const refreshed = await fetchWorkerChatStream(encryptedPayload, {
                         connectTimeoutMs: CONNECT_TIMEOUT_MS,
@@ -1443,53 +1561,140 @@
                         cacheNote.remove();
                         cacheNote = null;
                     }
-                    if (tagEl) {
-                        tagEl.className = "msg-tag msg-tag--grounded";
-                        tagEl.textContent = newDec.grounded
-                            ? "🌐 最新情報に更新済み"
-                            : "🔎 通常AIで再取得";
-                    }
-                    if (qBarEl) {
-                        qBarEl.replaceChildren();
-                        const newQueries = Array.isArray(newDec.searchQueries) ? newDec.searchQueries : [];
-                        if (newQueries.length > 0) {
-                            for (const q of newQueries) {
-                                const pill = document.createElement("span");
-                                pill.className = "search-query-pill";
-                                pill.textContent = `🔍 ${q}`;
-                                qBarEl.appendChild(pill);
-                            }
-                            qBarEl.hidden = false;
-                        } else {
-                            qBarEl.hidden = true;
-                        }
-                    }
-                    if (footerEl) {
-                        footerEl.className = newDec.grounded
-                            ? "msg-search-footer msg-search-footer--used"
-                            : "msg-search-footer msg-search-footer--attempted";
-                        footerEl.textContent = newDec.grounded
-                            ? "🌐 ネット検索：再検索で最新情報へ更新しました"
-                            : "🔎 ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新";
-                    }
-
-                    refreshBtn.textContent = "✅ 最新情報に更新しました";
-                    refreshBtn.disabled = true;
+                    onSuccess(newDec);
+                    button.dataset.completed = "true";
+                    button.disabled = true;
                 } catch (err) {
                     if (err?.code === "AUTH_EXPIRED") {
                         lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
                         return;
                     }
-                    refreshBtn.textContent = "⚠️ 再検索に失敗・もう一度試す";
-                    refreshBtn.disabled = false;
+                    setIconLabel(button, failIcon, failLabel, "ui-icon--sm");
+                    button.disabled = false;
                 } finally {
                     isSending = false;
+                    lockBarButtons(false);
                     updateCounterAndButton();
                 }
-            });
+            };
 
-            cacheBar.appendChild(refreshBtn);
-            row.appendChild(cacheBar);
+            const isSearchOriginated = meta.isGrounded || (meta.fromCache && meta.cacheSource !== "ai");
+            const showRethinkBtn = !isSearchOriginated;
+            const showSearchRefreshBtn = isSearchOriginated || Boolean(meta.cacheEligible);
+
+            if (showRethinkBtn) {
+                const rethinkBtn = document.createElement("button");
+                rethinkBtn.type = "button";
+                rethinkBtn.className = "ai-rethink-btn";
+                setIconLabel(rethinkBtn, "rethink", "再度思考モードで考え直す（検索なし）", "ui-icon--sm");
+                rethinkBtn.addEventListener("click", () =>
+                    runBubbleAction({
+                        button: rethinkBtn,
+                        loadingIcon: "rethink",
+                        loadingLabel: "思考モード（Medium）で考え直しています…",
+                        failIcon: "warn-tri",
+                        failLabel: "再思考に失敗・もう一度試す",
+                        extraPayload: {
+                            forceRethink: true,
+                            previousReply: body.textContent,
+                        },
+                        onSuccess: () => {
+                            if (tagEl) {
+                                tagEl.className = "msg-tag msg-tag--local";
+                                setIconLabel(tagEl, "rethink", "AI再思考で更新済み", "ui-icon--sm");
+                            }
+                            if (qBarEl) {
+                                qBarEl.replaceChildren();
+                                qBarEl.hidden = true;
+                            }
+                            if (footerEl) {
+                                footerEl.className = "msg-search-footer msg-search-footer--local";
+                                setIconLabel(
+                                    footerEl,
+                                    "rethink",
+                                    "AI再思考モード（検索なし・思考レベル Medium）で回答を更新しました",
+                                    "ui-icon--sm"
+                                );
+                            }
+                            setIconLabel(rethinkBtn, "check-spark", "再思考で更新しました", "ui-icon--sm");
+                        },
+                    })
+                );
+                actionButtons.push(rethinkBtn);
+                cacheBar.appendChild(rethinkBtn);
+            }
+
+            if (showSearchRefreshBtn) {
+                const refreshBtn = document.createElement("button");
+                refreshBtn.type = "button";
+                refreshBtn.className = "cache-refresh-btn";
+                setIconLabel(
+                    refreshBtn,
+                    isSearchOriginated ? "refresh-search" : "globe-search",
+                    isSearchOriginated
+                        ? "情報が古い・微妙に違う（再検索する）"
+                        : "ネット検索で最新確認・保存",
+                    "ui-icon--sm"
+                );
+                refreshBtn.addEventListener("click", () =>
+                    runBubbleAction({
+                        button: refreshBtn,
+                        loadingIcon: "refresh-search",
+                        loadingLabel: "最新の情報を調べ直しています…",
+                        failIcon: "warn-tri",
+                        failLabel: "再検索に失敗・もう一度試す",
+                        extraPayload: { forceRefresh: true },
+                        onSuccess: (newDec) => {
+                            if (tagEl) {
+                                tagEl.className = "msg-tag msg-tag--grounded";
+                                setIconLabel(
+                                    tagEl,
+                                    newDec.grounded ? "globe-search" : "book",
+                                    newDec.grounded ? "最新情報に更新済み" : "通常AIで再取得",
+                                    "ui-icon--sm"
+                                );
+                            }
+                            if (qBarEl) {
+                                qBarEl.replaceChildren();
+                                const newQueries = Array.isArray(newDec.searchQueries)
+                                    ? newDec.searchQueries
+                                    : [];
+                                if (newQueries.length > 0) {
+                                    for (const q of newQueries) {
+                                        const pill = document.createElement("span");
+                                        pill.className = "search-query-pill";
+                                        setIconLabel(pill, "query-lens", q, "ui-icon--sm");
+                                        qBarEl.appendChild(pill);
+                                    }
+                                    qBarEl.hidden = false;
+                                } else {
+                                    qBarEl.hidden = true;
+                                }
+                            }
+                            if (footerEl) {
+                                footerEl.className = newDec.grounded
+                                    ? "msg-search-footer msg-search-footer--used"
+                                    : "msg-search-footer msg-search-footer--attempted";
+                                setIconLabel(
+                                    footerEl,
+                                    newDec.grounded ? "globe-search" : "search-pause",
+                                    newDec.grounded
+                                        ? "ネット検索：再検索で最新情報へ更新しました"
+                                        : "ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新",
+                                    "ui-icon--sm"
+                                );
+                            }
+                            setIconLabel(refreshBtn, "check-spark", "最新情報に更新しました", "ui-icon--sm");
+                        },
+                    })
+                );
+                actionButtons.push(refreshBtn);
+                cacheBar.appendChild(refreshBtn);
+            }
+
+            if (cacheBar.children.length > 0) {
+                row.appendChild(cacheBar);
+            }
         }
 
         chatRefs.messages.appendChild(row);
@@ -1666,10 +1871,15 @@
         btn.title = webSearchEnabled
             ? "質問に応じて自動でネット検索（検索不要の指示がある時は自動スキップ）"
             : "ネット検索をOFFにして通常AIのみで回答（検索APIを消費しません）";
+        if (chatRefs.searchToggleIconSlot) {
+            chatRefs.searchToggleIconSlot.replaceChildren(
+                buildUiIconSvg(webSearchEnabled ? "globe-search" : "search-pause", "ui-icon--sm")
+            );
+        }
         if (chatRefs.searchToggleLabel) {
             chatRefs.searchToggleLabel.textContent = webSearchEnabled
-                ? "🌐 ネット検索: ON"
-                : "⏸️ ネット検索: OFF";
+                ? "ネット検索: ON"
+                : "ネット検索: OFF";
         }
     }
 
@@ -1787,7 +1997,7 @@
         wSender.appendChild(wName);
         const wTag = document.createElement("span");
         wTag.className = "msg-tag";
-        wTag.textContent = "🎄 North Pole Live";
+        setIconLabel(wTag, "tree-star", "North Pole Live", "ui-icon--sm");
         wHeader.appendChild(wSender);
         wHeader.appendChild(wTag);
         welcomeBubble.appendChild(wHeader);
@@ -1874,11 +2084,16 @@
         searchToggleDot.className = "search-toggle-btn__dot";
         searchToggleDot.setAttribute("aria-hidden", "true");
 
+        const searchToggleIconSlot = document.createElement("span");
+        searchToggleIconSlot.className = "search-toggle-btn__icon";
+        searchToggleIconSlot.setAttribute("aria-hidden", "true");
+
         const searchToggleLabel = document.createElement("span");
         searchToggleLabel.className = "search-toggle-btn__label";
-        searchToggleLabel.textContent = "🌐 ネット検索: ON";
+        searchToggleLabel.textContent = "ネット検索: ON";
 
         searchToggleBtn.appendChild(searchToggleDot);
+        searchToggleBtn.appendChild(searchToggleIconSlot);
         searchToggleBtn.appendChild(searchToggleLabel);
 
         const hint = document.createElement("span");
@@ -1911,6 +2126,7 @@
             sendButton: sendBtn,
             counter,
             searchToggleButton: searchToggleBtn,
+            searchToggleIconSlot,
             searchToggleLabel,
         };
 
@@ -2430,35 +2646,51 @@
 
             const isGrounded = Boolean(decrypted.grounded);
             const isFromCache = Boolean(decrypted.fromCache);
+            const cacheSource = String(decrypted.cacheSource || (isGrounded ? "grounded" : "ai"));
+            const cacheEligible = Boolean(decrypted.cacheEligible);
             const searchAttempted = Boolean(decrypted.searchAttempted);
             const searchDisabledReason = String(decrypted.searchDisabledReason || "");
             const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
-            let badge = "📖 検索なし・北極の知恵で回答";
+            let badge = "検索なし・北極の知恵で回答";
+            let badgeIcon = "book";
             if (isFromCache) {
-                badge = "💾 過去の検索キャッシュ";
+                badge = cacheSource === "ai" ? "過去のAI回答キャッシュ" : "過去の検索キャッシュ";
+                badgeIcon = "vault-cache";
             } else if (isGrounded) {
-                badge = "🌐 ネット検索で回答";
+                badge = "ネット検索で回答";
+                badgeIcon = "globe-search";
             } else if (resolvedIntent === "santa_thoughts") {
-                badge = "💌 想いに寄り添って回答";
+                badge = "想いに寄り添って回答";
+                badgeIcon = "heart-mail";
             } else if (resolvedIntent === "greeting") {
-                badge = "🎄 サンタからのご挨拶";
+                badge = "サンタからのご挨拶";
+                badgeIcon = "tree-star";
             }
 
-            let searchFooterText = "📖 ネット検索：していません（検索API未消費・AIのみで回答）";
+            let searchFooterText = "ネット検索：していません（検索API未消費・AIのみで回答）";
+            let searchFooterIcon = "book";
             let searchFooterClass = "msg-search-footer--local";
             if (isFromCache) {
-                searchFooterText = "💾 ネット検索：保存済みキャッシュから回答（API未消費）";
+                searchFooterText =
+                    cacheSource === "ai"
+                        ? "AI回答キャッシュ：保存済みデータから回答（API未消費）"
+                        : "ネット検索：保存済みキャッシュから回答（API未消費）";
+                searchFooterIcon = "vault-cache";
                 searchFooterClass = "msg-search-footer--used";
             } else if (isGrounded) {
-                searchFooterText = "🌐 ネット検索：実施しました（最新情報をもとに回答）";
+                searchFooterText = "ネット検索：実施しました（最新情報をもとに回答）";
+                searchFooterIcon = "globe-search";
                 searchFooterClass = "msg-search-footer--used";
             } else if (searchAttempted) {
-                searchFooterText = "🔎 ネット検索：試行しましたが上限・混雑のため検索なしで回答";
+                searchFooterText = "ネット検索：試行しましたが上限・混雑のため検索なしで回答";
+                searchFooterIcon = "search-pause";
                 searchFooterClass = "msg-search-footer--attempted";
             } else if (searchDisabledReason === "toggle_off") {
-                searchFooterText = "⏸️ ネット検索：OFF設定（検索API未消費・AIのみで回答）";
+                searchFooterText = "ネット検索：OFF設定（検索API未消費・AIのみで回答）";
+                searchFooterIcon = "search-pause";
             } else if (searchDisabledReason === "user_directive") {
-                searchFooterText = "🙅 ネット検索：ご指示により検索せずAIのみで回答";
+                searchFooterText = "ネット検索：ご指示により検索せずAIのみで回答";
+                searchFooterIcon = "search-pause";
             }
 
             chatHistory.push({
@@ -2469,22 +2701,23 @@
 
             appendMessageBubble(replyText, "bot", {
                 badge,
+                badgeIcon,
                 isGrounded,
                 fromCache: isFromCache,
+                cacheSource,
+                cacheEligible,
                 isEmpathy: !isGrounded && !isFromCache && resolvedIntent === "santa_thoughts",
                 isLocal: !isGrounded && !isFromCache && resolvedIntent !== "santa_thoughts",
                 searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
                 searchFooterText,
+                searchFooterIcon,
                 searchFooterClass,
                 isFallback: false,
                 botHistoryIndex,
-                refreshContext:
-                    isFromCache || isGrounded
-                        ? {
-                              history: recentHistory,
-                              judgment,
-                          }
-                        : null,
+                refreshContext: {
+                    history: recentHistory,
+                    judgment,
+                },
             });
         } catch (err) {
             if (err?.code === "AUTH_EXPIRED") {
@@ -2498,14 +2731,16 @@
             const isRateLimited = err?.code === "RATE_LIMITED";
             const isUpstreamBusy = err?.code === "UPSTREAM_UNAVAILABLE";
             appendMessageBubble(fallbackReply, "bot", {
-                badge: "🎁 エルフ予備回線",
+                badge: "エルフ予備回線",
+                badgeIcon: "fallback-sleigh",
                 searchFooterText: isRateLimited
                     ? searchEnabledForSend
-                        ? "🔎 ネット検索・API上限：上限のため予備回線（検索OFFスイッチで消費節約も可能）で応答"
-                        : "⏳ API上限：ただいま混雑・上限のため予備回線（AI検索なし）で応答"
+                        ? "ネット検索・API上限：上限のため予備回線（検索OFFスイッチで消費節約も可能）で応答"
+                        : "API上限：ただいま混雑・上限のため予備回線（AI検索なし）で応答"
                     : isUpstreamBusy
-                    ? "🕯️ ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
-                    : "📡 ネット検索：未実施（5秒後の再試行でも接続不可・オフライン代替応答）",
+                    ? "ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
+                    : "ネット検索：未実施（5秒後の再試行でも接続不可・オフライン代替応答）",
+                searchFooterIcon: isRateLimited ? "search-pause" : isUpstreamBusy ? "lantern" : "antenna",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
             });

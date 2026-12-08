@@ -920,7 +920,28 @@ body {
     height: 15px;
 }
 
+.ui-icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    pointer-events: none;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.ui-icon--sm {
+    width: 12px;
+    height: 12px;
+}
+
+.ui-icon-text {
+    pointer-events: none;
+}
+
 .msg-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.67rem;
     font-weight: 600;
     padding: 2px 9px;
@@ -962,6 +983,9 @@ body {
 }
 
 .search-query-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.7rem;
     padding: 3px 9px;
     border-radius: 999px;
@@ -984,10 +1008,17 @@ body {
     margin-top: 10px;
     padding-top: 8px;
     border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
     font-size: 0.7rem;
-    line-height: 1.4;
+    line-height: 1.45;
     letter-spacing: 0.01em;
     color: var(--frost-muted);
+}
+
+.msg-search-footer .ui-icon {
+    margin-top: 2px;
 }
 
 .msg-search-footer--used {
@@ -1026,7 +1057,11 @@ body {
     letter-spacing: 0.01em;
 }
 
-.cache-refresh-btn {
+.cache-refresh-btn,
+.ai-rethink-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: inherit;
     font-size: 0.72rem;
     font-weight: 500;
@@ -1039,12 +1074,19 @@ body {
     transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
 }
 
-.cache-refresh-btn:not(:disabled):hover {
+.ai-rethink-btn {
+    border-color: rgba(232, 201, 135, 0.32);
+    background: rgba(255, 250, 240, 0.07);
+}
+
+.cache-refresh-btn:not(:disabled):hover,
+.ai-rethink-btn:not(:disabled):hover {
     background: rgba(248, 251, 255, 0.16);
     border-color: rgba(248, 251, 255, 0.44);
 }
 
-.cache-refresh-btn:disabled {
+.cache-refresh-btn:disabled,
+.ai-rethink-btn:disabled {
     opacity: 0.74;
     cursor: default;
     color: var(--frost-muted);
@@ -1501,7 +1543,12 @@ body {
     border-radius: 50%;
     background: rgba(148, 163, 184, 0.78);
     flex-shrink: 0;
+    pointer-events: none;
     transition: background-color 160ms ease;
+}
+
+.search-toggle-btn__label {
+    pointer-events: none;
 }
 
 .search-toggle-btn--on .search-toggle-btn__dot {
