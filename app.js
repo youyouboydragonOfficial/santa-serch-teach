@@ -1549,6 +1549,94 @@
         return svg;
     }
 
+    function buildBotResponsePresentation(decrypted, fallbackIntent = "general") {
+        const isGrounded = Boolean(decrypted?.grounded);
+        const isFromCache = Boolean(decrypted?.fromCache);
+        const isCacheAssisted = Boolean(decrypted?.cacheAssisted);
+        const isKnowledgeAssisted = Boolean(decrypted?.knowledgeAssisted);
+        const cacheSource = String(decrypted?.cacheSource || (isGrounded ? "grounded" : "ai"));
+        const cacheEligible = Boolean(decrypted?.cacheEligible);
+        const searchAttempted = Boolean(decrypted?.searchAttempted);
+        const searchDisabledReason = String(decrypted?.searchDisabledReason || "");
+        const resolvedIntent = String(decrypted?.intent || fallbackIntent || "general");
+
+        let badge = "検索なし・北極の知恵で回答";
+        let badgeIcon = "book";
+        if (isFromCache) {
+            badge = cacheSource === "ai" ? "過去のAI回答キャッシュ" : "過去の検索キャッシュ";
+            badgeIcon = "vault-cache";
+        } else if (isCacheAssisted) {
+            badge = "保存知識＋AIで回答";
+            badgeIcon = "vault-cache";
+        } else if (isKnowledgeAssisted) {
+            badge = "北極知識パーツ＋AIで回答";
+            badgeIcon = "book";
+        } else if (isGrounded) {
+            badge = "ネット検索で回答";
+            badgeIcon = "globe-search";
+        } else if (resolvedIntent === "santa_thoughts") {
+            badge = "想いに寄り添って回答";
+            badgeIcon = "heart-mail";
+        } else if (resolvedIntent === "greeting") {
+            badge = "サンタからのご挨拶";
+            badgeIcon = "tree-star";
+        }
+
+        let searchFooterText = "ネット検索：していません（検索API未消費・AIのみで回答）";
+        let searchFooterIcon = "book";
+        let searchFooterClass = "msg-search-footer--local";
+        if (isFromCache) {
+            searchFooterText =
+                cacheSource === "ai"
+                    ? "AI回答キャッシュ：保存済みデータから回答（API未消費）"
+                    : "ネット検索：保存済みキャッシュから回答（API未消費）";
+            searchFooterIcon = "vault-cache";
+            searchFooterClass = "msg-search-footer--used";
+        } else if (isCacheAssisted) {
+            searchFooterText =
+                cacheSource === "ai"
+                    ? "保存済み知識データをもとにAIが会話に合わせて構成（検索API未消費）"
+                    : "保存済みWeb検索知識をもとにAIが会話に合わせて再構成（再検索なし）";
+            searchFooterIcon = "vault-cache";
+            searchFooterClass = "msg-search-footer--used";
+        } else if (isKnowledgeAssisted) {
+            searchFooterText = "北極知識パーツをもとにAIが整合確認して回答（検索API未消費）";
+            searchFooterIcon = "book";
+            searchFooterClass = "msg-search-footer--local";
+        } else if (isGrounded) {
+            searchFooterText = "ネット検索：実施しました（最新情報をもとに回答）";
+            searchFooterIcon = "globe-search";
+            searchFooterClass = "msg-search-footer--used";
+        } else if (searchAttempted) {
+            searchFooterText = "ネット検索：試行しましたが上限・混雑のため検索なしで回答";
+            searchFooterIcon = "search-pause";
+            searchFooterClass = "msg-search-footer--attempted";
+        } else if (searchDisabledReason === "toggle_off") {
+            searchFooterText = "ネット検索：OFF設定（検索API未消費・AIのみで回答）";
+            searchFooterIcon = "search-pause";
+        } else if (searchDisabledReason === "user_directive") {
+            searchFooterText = "ネット検索：ご指示により検索せずAIのみで回答";
+            searchFooterIcon = "search-pause";
+        }
+
+        return {
+            badge,
+            badgeIcon,
+            isGrounded,
+            fromCache: isFromCache,
+            cacheAssisted: isCacheAssisted,
+            knowledgeAssisted: isKnowledgeAssisted,
+            cacheSource,
+            cacheEligible,
+            isEmpathy: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent === "santa_thoughts",
+            isLocal: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent !== "santa_thoughts",
+            searchQueries: Array.isArray(decrypted?.searchQueries) ? decrypted.searchQueries : [],
+            searchFooterText,
+            searchFooterIcon,
+            searchFooterClass,
+        };
+    }
+
     function appendMessageBubble(text, sender, meta = {}) {
         if (!chatRefs) return;
 
@@ -1621,7 +1709,7 @@
         body.textContent = text;
         bubble.appendChild(body);
 
-        if (sender === "bot" && !meta.isFallback && meta.refreshContext) {
+        if (sender === "bot" && meta.refreshContext) {
             versionSwitcherEl = document.createElement("div");
             versionSwitcherEl.className = "msg-version-switcher";
             versionSwitcherEl.hidden = true;
@@ -1637,11 +1725,17 @@
 
         row.appendChild(bubble);
 
-        if (sender === "bot" && !meta.isFallback && meta.refreshContext) {
+        if (sender === "bot" && meta.refreshContext) {
             const variants = [
                 {
-                    label: "1回目（元の回答）",
-                    icon: meta.fromCache ? "vault-cache" : meta.isGrounded ? "globe-search" : "book",
+                    label: meta.isFallback ? "1回目（予備回線）" : "1回目（元の回答）",
+                    icon: meta.isFallback
+                        ? "fallback-sleigh"
+                        : meta.fromCache
+                        ? "vault-cache"
+                        : meta.isGrounded
+                        ? "globe-search"
+                        : "book",
                     text,
                     badge: meta.badge || "",
                     badgeIcon: meta.badgeIcon || "",
@@ -1761,6 +1855,8 @@
                 failIcon,
                 failLabel,
                 extraPayload,
+                initialAnimMode,
+                isRefreshAction = false,
                 buildVariant,
             }) => {
                 if (button.disabled || isSending || !authSession.token || !authSession.aesKey) {
@@ -1777,11 +1873,12 @@
                 }
 
                 const isRethinkAction = Boolean(extraPayload.forceRethink);
-                const initialAnimMode = isRethinkAction ? "rethink" : "searching";
+                const resolvedInitialMode =
+                    initialAnimMode || (isRethinkAction ? "rethink" : "searching");
                 const actionThinkingRow = createThinkingElement(
-                    initialAnimMode,
+                    resolvedInitialMode,
                     meta.refreshContext?.judgment?.intent || "general",
-                    { isRefreshAction: !isRethinkAction }
+                    { isRefreshAction: isRefreshAction || resolvedInitialMode === "searching" }
                 );
                 if (row.nextSibling) {
                     chatRefs.messages.insertBefore(actionThinkingRow, row.nextSibling);
@@ -1803,12 +1900,20 @@
                             if (isRethinkAction && phaseMode === "local" && !isFallback) {
                                 return;
                             }
+                            const nextAnimMode =
+                                phaseMode === "routing" ||
+                                phaseMode === "searching" ||
+                                phaseMode === "retrying"
+                                    ? phaseMode
+                                    : isRethinkAction
+                                    ? "rethink"
+                                    : "local";
                             setThinkingPhase(
                                 actionThinkingRow,
-                                phaseMode === "searching" || phaseMode === "retrying" ? phaseMode : isRethinkAction ? "rethink" : "local",
+                                nextAnimMode,
                                 isFallback,
                                 meta.refreshContext?.judgment?.intent || "general",
-                                { isRefreshAction: !isRethinkAction }
+                                { isRefreshAction: isRefreshAction && nextAnimMode === "searching" }
                             );
                         },
                     });
@@ -1846,8 +1951,54 @@
             };
 
             const isSearchOriginated = meta.isGrounded || ((meta.fromCache || meta.cacheAssisted) && meta.cacheSource !== "ai");
-            const showRethinkBtn = !isSearchOriginated;
-            const showSearchRefreshBtn = isSearchOriginated || Boolean(meta.cacheEligible);
+            const showRethinkBtn = !meta.isFallback && !isSearchOriginated;
+            const showSearchRefreshBtn = meta.isFallback || isSearchOriginated || Boolean(meta.cacheEligible);
+
+            if (meta.isFallback) {
+                const retryBtn = document.createElement("button");
+                retryBtn.type = "button";
+                retryBtn.className = "ai-rethink-btn fallback-retry-btn";
+                setIconLabel(retryBtn, "rethink", "同じ質問をリトライする（AI再送信）", "ui-icon--sm");
+                retryBtn.addEventListener("click", () =>
+                    runBubbleAction({
+                        button: retryBtn,
+                        loadingIcon: "rethink",
+                        loadingLabel: "同じ質問をAIへ再送信しています…",
+                        failIcon: "warn-tri",
+                        failLabel: "再試行エラー・もう一度リトライ",
+                        initialAnimMode: webSearchEnabled ? "routing" : "local",
+                        extraPayload: {
+                            searchEnabled: webSearchEnabled,
+                        },
+                        buildVariant: (newReply, newDec) => {
+                            setIconLabel(retryBtn, "check-spark", "リトライで回答を取得しました", "ui-icon--sm");
+                            const pres = buildBotResponsePresentation(
+                                newDec,
+                                meta.refreshContext?.judgment?.intent || "general"
+                            );
+                            return {
+                                label: `${variants.length + 1}回目（リトライ成功）`,
+                                icon: pres.badgeIcon || "book",
+                                text: newReply,
+                                badge: pres.badge,
+                                badgeIcon: pres.badgeIcon,
+                                tagClass: pres.fromCache || pres.cacheAssisted || pres.isGrounded
+                                    ? "msg-tag msg-tag--grounded"
+                                    : pres.isEmpathy
+                                    ? "msg-tag msg-tag--empathy"
+                                    : "msg-tag msg-tag--local",
+                                searchQueries: pres.searchQueries,
+                                searchFooterText: pres.searchFooterText,
+                                searchFooterIcon: pres.searchFooterIcon,
+                                searchFooterClass: pres.searchFooterClass,
+                            };
+                        },
+                    })
+                );
+                actionButtons.push(retryBtn);
+                rethinkBtnRef = retryBtn;
+                cacheBar.appendChild(retryBtn);
+            }
 
             if (showRethinkBtn) {
                 const rethinkBtn = document.createElement("button");
@@ -1891,8 +2042,10 @@
                 const refreshBtn = document.createElement("button");
                 refreshBtn.type = "button";
                 refreshBtn.className = "cache-refresh-btn";
-                const activeIcon = isSearchOriginated ? "refresh-search" : "globe-search";
-                const activeLabel = isSearchOriginated
+                const activeIcon = meta.isFallback || !isSearchOriginated ? "globe-search" : "refresh-search";
+                const activeLabel = meta.isFallback
+                    ? "ネット検索で再検索する"
+                    : isSearchOriginated
                     ? "情報が古い・微妙に違う（再検索する）"
                     : "ネット検索で最新確認・保存";
                 refreshBtn.dataset.activeIcon = activeIcon;
@@ -1910,6 +2063,8 @@
                         loadingLabel: "最新の情報を調べ直しています…",
                         failIcon: "warn-tri",
                         failLabel: "再検索に失敗・もう一度試す",
+                        initialAnimMode: "searching",
+                        isRefreshAction: true,
                         extraPayload: { forceRefresh: true },
                         buildVariant: (newReply, newDec) => {
                             const limitReason = String(newDec.searchLimitFallbackReason || "");
@@ -3015,73 +3170,7 @@
 
             thinkingRow.remove();
 
-            const isGrounded = Boolean(decrypted.grounded);
-            const isFromCache = Boolean(decrypted.fromCache);
-            const isCacheAssisted = Boolean(decrypted.cacheAssisted);
-            const isKnowledgeAssisted = Boolean(decrypted.knowledgeAssisted);
-            const cacheSource = String(decrypted.cacheSource || (isGrounded ? "grounded" : "ai"));
-            const cacheEligible = Boolean(decrypted.cacheEligible);
-            const searchAttempted = Boolean(decrypted.searchAttempted);
-            const searchDisabledReason = String(decrypted.searchDisabledReason || "");
-            const resolvedIntent = String(decrypted.intent || judgment.intent || "general");
-            let badge = "検索なし・北極の知恵で回答";
-            let badgeIcon = "book";
-            if (isFromCache) {
-                badge = cacheSource === "ai" ? "過去のAI回答キャッシュ" : "過去の検索キャッシュ";
-                badgeIcon = "vault-cache";
-            } else if (isCacheAssisted) {
-                badge = "保存知識＋AIで回答";
-                badgeIcon = "vault-cache";
-            } else if (isKnowledgeAssisted) {
-                badge = "北極知識パーツ＋AIで回答";
-                badgeIcon = "book";
-            } else if (isGrounded) {
-                badge = "ネット検索で回答";
-                badgeIcon = "globe-search";
-            } else if (resolvedIntent === "santa_thoughts") {
-                badge = "想いに寄り添って回答";
-                badgeIcon = "heart-mail";
-            } else if (resolvedIntent === "greeting") {
-                badge = "サンタからのご挨拶";
-                badgeIcon = "tree-star";
-            }
-
-            let searchFooterText = "ネット検索：していません（検索API未消費・AIのみで回答）";
-            let searchFooterIcon = "book";
-            let searchFooterClass = "msg-search-footer--local";
-            if (isFromCache) {
-                searchFooterText =
-                    cacheSource === "ai"
-                        ? "AI回答キャッシュ：保存済みデータから回答（API未消費）"
-                        : "ネット検索：保存済みキャッシュから回答（API未消費）";
-                searchFooterIcon = "vault-cache";
-                searchFooterClass = "msg-search-footer--used";
-            } else if (isCacheAssisted) {
-                searchFooterText =
-                    cacheSource === "ai"
-                        ? "保存済み知識データをもとにAIが会話に合わせて構成（検索API未消費）"
-                        : "保存済みWeb検索知識をもとにAIが会話に合わせて再構成（再検索なし）";
-                searchFooterIcon = "vault-cache";
-                searchFooterClass = "msg-search-footer--used";
-            } else if (isKnowledgeAssisted) {
-                searchFooterText = "北極知識パーツをもとにAIが整合確認して回答（検索API未消費）";
-                searchFooterIcon = "book";
-                searchFooterClass = "msg-search-footer--local";
-            } else if (isGrounded) {
-                searchFooterText = "ネット検索：実施しました（最新情報をもとに回答）";
-                searchFooterIcon = "globe-search";
-                searchFooterClass = "msg-search-footer--used";
-            } else if (searchAttempted) {
-                searchFooterText = "ネット検索：試行しましたが上限・混雑のため検索なしで回答";
-                searchFooterIcon = "search-pause";
-                searchFooterClass = "msg-search-footer--attempted";
-            } else if (searchDisabledReason === "toggle_off") {
-                searchFooterText = "ネット検索：OFF設定（検索API未消費・AIのみで回答）";
-                searchFooterIcon = "search-pause";
-            } else if (searchDisabledReason === "user_directive") {
-                searchFooterText = "ネット検索：ご指示により検索せずAIのみで回答";
-                searchFooterIcon = "search-pause";
-            }
+            const pres = buildBotResponsePresentation(decrypted, judgment.intent);
 
             chatHistory.push({
                 role: "model",
@@ -3090,19 +3179,7 @@
             const botHistoryIndex = chatHistory.length - 1;
 
             appendMessageBubble(replyText, "bot", {
-                badge,
-                badgeIcon,
-                isGrounded,
-                fromCache: isFromCache,
-                cacheAssisted: isCacheAssisted,
-                cacheSource,
-                cacheEligible,
-                isEmpathy: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent === "santa_thoughts",
-                isLocal: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent !== "santa_thoughts",
-                searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
-                searchFooterText,
-                searchFooterIcon,
-                searchFooterClass,
+                ...pres,
                 isFallback: false,
                 botHistoryIndex,
                 refreshContext: {
@@ -3116,12 +3193,17 @@
                 lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
                 return;
             }
-            // 5秒間の再通信でも回復しなかった場合はエルフ予備回線で会話継続
+            // 5秒間の再通信でも回復しなかった場合はエルフ予備回線で会話継続（同バブルからリトライ可能）
             thinkingRow.remove();
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             const isRateLimited = err?.code === "RATE_LIMITED";
             const isUpstreamBusy = err?.code === "UPSTREAM_UNAVAILABLE";
             const isOfflineNow = typeof navigator !== "undefined" && navigator.onLine === false;
+            chatHistory.push({
+                role: "model",
+                parts: [{ text: fallbackReply }],
+            });
+            const botHistoryIndex = chatHistory.length - 1;
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "エルフ予備回線",
                 badgeIcon: "fallback-sleigh",
@@ -3137,10 +3219,11 @@
                 searchFooterIcon: isRateLimited ? "search-pause" : isUpstreamBusy ? "lantern" : "antenna",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
-            });
-            chatHistory.push({
-                role: "model",
-                parts: [{ text: fallbackReply }],
+                botHistoryIndex,
+                refreshContext: {
+                    history: recentHistory,
+                    judgment,
+                },
             });
         } finally {
             isSending = false;
