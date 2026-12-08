@@ -1066,11 +1066,32 @@
             })
         );
         globeGroup.appendChild(orbitRing);
-        // ネット上の検索ヒット点
+        // ネット上の検索ヒット点＋クリスマスの雪結晶・ツリー飾りのきらめき
         globeGroup.appendChild(createSvgElement("circle", { cx: "62", cy: "28", r: "2.4", fill: "#FDE68A", class: "search-spark" }));
         globeGroup.appendChild(createSvgElement("circle", { cx: "74", cy: "39", r: "2.2", fill: "#34D399", class: "search-spark search-spark--delay" }));
         globeGroup.appendChild(createSvgElement("circle", { cx: "73", cy: "25", r: "1.9", fill: "#FB7185", class: "search-spark" }));
         svg.appendChild(globeGroup);
+
+        // 舞い降りるクリスマスの雪結晶 & 星
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "santa-search-snow",
+                d: "M47 10v6M44 13h6M45 11l4 4M49 11l-4 4",
+                stroke: "#E0F2FE",
+                "stroke-width": "1.2",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "santa-search-snow santa-search-snow--delay",
+                d: "M88 12v5M85.5 14.5h5",
+                stroke: "#FDE68A",
+                "stroke-width": "1.3",
+                "stroke-linecap": "round",
+            })
+        );
+        svg.appendChild(createSvgElement("circle", { cx: "41", cy: "21", r: "1.4", fill: "#BAE6FD", class: "santa-search-snow" }));
 
         // 2. 左側のサンタクロース（体・顔・ひげ・赤い服・帽子）
         const santa = createSvgElement("g", { class: "santa-actor" });
@@ -1412,6 +1433,115 @@
         return svg;
     }
 
+    function buildSantaRethinkSvg() {
+        const svg = createSvgElement("svg", {
+            class: "santa-rethink-svg",
+            viewBox: "0 0 96 60",
+            fill: "none",
+            "aria-hidden": "true",
+        });
+
+        // 1. 右側：星付きクリスマスツリーと魔法の回転オーラ（再思考・深掘り演出）
+        svg.appendChild(
+            createSvgElement("circle", {
+                class: "rethink-magic-ring",
+                cx: "73",
+                cy: "38",
+                r: "18",
+                stroke: "rgba(253, 230, 138, 0.35)",
+                "stroke-width": "1.2",
+                "stroke-dasharray": "4 3",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("polygon", {
+                points: "73,19 59,44 87,44",
+                fill: "#065F46",
+                stroke: "#34D399",
+                "stroke-width": "1.2",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("polygon", {
+                points: "73,27 56,52 90,52",
+                fill: "#047857",
+                stroke: "rgba(110, 231, 183, 0.7)",
+                "stroke-width": "1.2",
+            })
+        );
+        svg.appendChild(createSvgElement("rect", { x: "70", y: "52", width: "6", height: "5", rx: "1", fill: "#92400E" }));
+        // オーナメント
+        svg.appendChild(createSvgElement("circle", { cx: "68", cy: "37", r: "2.1", fill: "#FB7185" }));
+        svg.appendChild(createSvgElement("circle", { cx: "78", cy: "42", r: "2.1", fill: "#38BDF8" }));
+        svg.appendChild(createSvgElement("circle", { cx: "65", cy: "48", r: "2.2", fill: "#FDE047" }));
+        svg.appendChild(createSvgElement("circle", { cx: "80", cy: "49", r: "2.0", fill: "#FB7185" }));
+        // ツリー頂上の輝く星
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "rethink-tree-star",
+                d: "M73 10l1.6 3.7L78 15l-3.4 1.3L73 20l-1.6-3.7L68 15l3.4-1.3Z",
+                fill: "#FDE047",
+            })
+        );
+
+        // 2. 浮かび上がる金色のひらめき星屑（考え直し中）
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "rethink-thought-orb",
+                d: "M48 14l1.2 2.8 2.8 1.2-2.8 1.2L48 22l-1.2-2.8-2.8-1.2 2.8-1.2Z",
+                fill: "#FDE68A",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("circle", {
+                class: "rethink-thought-orb rethink-thought-orb--delay",
+                cx: "55",
+                cy: "28",
+                r: "2.2",
+                fill: "#BAE6FD",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("circle", {
+                class: "rethink-thought-orb",
+                cx: "43",
+                cy: "26",
+                r: "1.8",
+                fill: "#FDA4AF",
+            })
+        );
+
+        // 3. 左側：じっくり思案するサンタさん
+        const santaRethink = createSvgElement("g", { class: "santa-rethink-actor" });
+        santaRethink.appendChild(
+            createSvgElement("path", {
+                d: "M10 53 C10 40 36 40 36 53 Z",
+                fill: "#BE123C",
+                stroke: "#FFFDF9",
+                "stroke-width": "1.3",
+            })
+        );
+        santaRethink.appendChild(createSvgElement("circle", { cx: "23", cy: "31", r: "9", fill: "#FDE2C8" }));
+        santaRethink.appendChild(createSvgElement("circle", { cx: "26", cy: "29.5", r: "1.2", fill: "#1E293B" }));
+        santaRethink.appendChild(
+            createSvgElement("path", {
+                d: "M14 31 C14 41 18.5 45 23.5 45 C29 45 32.5 40 32 31 C28.5 34 25 33 23 32 C19.5 33 16.5 34 14 31 Z",
+                fill: "#FFFDF9",
+            })
+        );
+        santaRethink.appendChild(
+            createSvgElement("path", {
+                d: "M13 24 C15 12 26 9 34 14 C32 17 32 20 34 22 L33 24 Z",
+                fill: "#E11D48",
+            })
+        );
+        santaRethink.appendChild(createSvgElement("circle", { cx: "35.5", cy: "14.5", r: "3.1", fill: "#FFFDF9" }));
+        santaRethink.appendChild(createSvgElement("rect", { x: "12.5", y: "22", width: "21.5", height: "4.4", rx: "2.2", fill: "#FFFDF9" }));
+        svg.appendChild(santaRethink);
+
+        return svg;
+    }
+
     function appendMessageBubble(text, sender, meta = {}) {
         if (!chatRefs) return;
 
@@ -1424,6 +1554,8 @@
         let tagEl = null;
         let qBarEl = null;
         let footerEl = null;
+        let versionSwitcherEl = null;
+        let activeTagClass = "msg-tag";
 
         if (sender === "bot") {
             const header = document.createElement("div");
@@ -1445,7 +1577,7 @@
 
             if (meta.badge) {
                 tagEl = document.createElement("span");
-                tagEl.className = meta.isFallback
+                activeTagClass = meta.isFallback
                     ? "msg-tag msg-tag--fallback"
                     : meta.isGrounded || meta.fromCache
                     ? "msg-tag msg-tag--grounded"
@@ -1454,6 +1586,7 @@
                     : meta.isLocal
                     ? "msg-tag msg-tag--local"
                     : "msg-tag";
+                tagEl.className = activeTagClass;
                 setIconLabel(tagEl, meta.badgeIcon || "", meta.badge, "ui-icon--sm");
                 header.appendChild(tagEl);
             }
@@ -1481,6 +1614,13 @@
         body.textContent = text;
         bubble.appendChild(body);
 
+        if (sender === "bot" && !meta.isFallback && meta.refreshContext) {
+            versionSwitcherEl = document.createElement("div");
+            versionSwitcherEl.className = "msg-version-switcher";
+            versionSwitcherEl.hidden = true;
+            bubble.appendChild(versionSwitcherEl);
+        }
+
         if (sender === "bot" && meta.searchFooterText) {
             footerEl = document.createElement("div");
             footerEl.className = `msg-search-footer ${meta.searchFooterClass || "msg-search-footer--local"}`;
@@ -1491,6 +1631,93 @@
         row.appendChild(bubble);
 
         if (sender === "bot" && !meta.isFallback && meta.refreshContext) {
+            const variants = [
+                {
+                    label: "1回目（元の回答）",
+                    icon: meta.fromCache ? "vault-cache" : meta.isGrounded ? "globe-search" : "book",
+                    text,
+                    badge: meta.badge || "",
+                    badgeIcon: meta.badgeIcon || "",
+                    tagClass: activeTagClass,
+                    searchQueries: Array.isArray(meta.searchQueries) ? meta.searchQueries : [],
+                    searchFooterText: meta.searchFooterText || "",
+                    searchFooterIcon: meta.searchFooterIcon || "",
+                    searchFooterClass: meta.searchFooterClass || "msg-search-footer--local",
+                },
+            ];
+            let activeVariantIndex = 0;
+
+            const applyVariant = (targetIndex) => {
+                const chosen = variants[targetIndex];
+                if (!chosen) return;
+                activeVariantIndex = targetIndex;
+                body.textContent = chosen.text;
+                if (
+                    typeof meta.botHistoryIndex === "number" &&
+                    chatHistory[meta.botHistoryIndex]?.role === "model"
+                ) {
+                    chatHistory[meta.botHistoryIndex].parts[0].text = chosen.text;
+                }
+                if (tagEl && chosen.badge) {
+                    tagEl.className = chosen.tagClass;
+                    setIconLabel(tagEl, chosen.badgeIcon, chosen.badge, "ui-icon--sm");
+                }
+                if (qBarEl) {
+                    qBarEl.replaceChildren();
+                    if (Array.isArray(chosen.searchQueries) && chosen.searchQueries.length > 0) {
+                        for (const q of chosen.searchQueries) {
+                            const pill = document.createElement("span");
+                            pill.className = "search-query-pill";
+                            setIconLabel(pill, "query-lens", q, "ui-icon--sm");
+                            qBarEl.appendChild(pill);
+                        }
+                        qBarEl.hidden = false;
+                    } else {
+                        qBarEl.hidden = true;
+                    }
+                }
+                if (footerEl && chosen.searchFooterText) {
+                    footerEl.className = `msg-search-footer ${chosen.searchFooterClass}`;
+                    setIconLabel(footerEl, chosen.searchFooterIcon, chosen.searchFooterText, "ui-icon--sm");
+                }
+                if (versionSwitcherEl) {
+                    const tabButtons = [];
+                    for (const child of versionSwitcherEl.children) {
+                        if (child.tagName === "BUTTON") {
+                            tabButtons.push(child);
+                        }
+                    }
+                    tabButtons.forEach((tb, idx) => {
+                        const isActive = idx === activeVariantIndex;
+                        tb.classList.toggle("version-tab-btn--active", isActive);
+                        tb.setAttribute("aria-pressed", String(isActive));
+                    });
+                }
+            };
+
+            const renderVersionSwitcher = () => {
+                if (!versionSwitcherEl || variants.length < 2) return;
+                versionSwitcherEl.replaceChildren();
+                const caption = document.createElement("span");
+                caption.className = "version-switcher-caption";
+                caption.textContent = "選択中の回答で会話を継続:";
+                versionSwitcherEl.appendChild(caption);
+
+                variants.forEach((v, idx) => {
+                    const tabBtn = document.createElement("button");
+                    tabBtn.type = "button";
+                    tabBtn.className =
+                        idx === activeVariantIndex
+                            ? "version-tab-btn version-tab-btn--active"
+                            : "version-tab-btn";
+                    tabBtn.setAttribute("aria-pressed", String(idx === activeVariantIndex));
+                    setIconLabel(tabBtn, v.icon, v.label, "ui-icon--sm");
+                    tabBtn.addEventListener("click", () => applyVariant(idx));
+                    versionSwitcherEl.appendChild(tabBtn);
+                });
+                versionSwitcherEl.hidden = false;
+            };
+
             const cacheBar = document.createElement("div");
             cacheBar.className = "msg-cache-bar";
 
@@ -1527,7 +1754,7 @@
                 failIcon,
                 failLabel,
                 extraPayload,
-                onSuccess,
+                buildVariant,
             }) => {
                 if (button.disabled || isSending || !authSession.token || !authSession.aesKey) {
                     return;
@@ -1542,6 +1769,21 @@
                     }
                 }
 
+                const isRethinkAction = Boolean(extraPayload.forceRethink);
+                const initialAnimMode = isRethinkAction ? "rethink" : "searching";
+                const actionThinkingRow = createThinkingElement(
+                    initialAnimMode,
+                    meta.refreshContext?.judgment?.intent || "general",
+                    { isRefreshAction: !isRethinkAction }
+                );
+                if (row.nextSibling) {
+                    chatRefs.messages.insertBefore(actionThinkingRow, row.nextSibling);
+                } else {
+                    chatRefs.messages.appendChild(actionThinkingRow);
+                }
+                actionThinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
+                const animStartedAt = performance.now();
+
                 try {
                     const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                         history: meta.refreshContext.history,
@@ -1550,23 +1792,35 @@
                     });
                     const refreshed = await fetchWorkerChatStream(encryptedPayload, {
                         connectTimeoutMs: CONNECT_TIMEOUT_MS,
+                        onPhase: (phaseMode, isFallback) => {
+                            if (isRethinkAction && phaseMode === "local" && !isFallback) {
+                                return;
+                            }
+                            setThinkingPhase(
+                                actionThinkingRow,
+                                phaseMode === "searching" || phaseMode === "retrying" ? phaseMode : isRethinkAction ? "rethink" : "local",
+                                isFallback,
+                                meta.refreshContext?.judgment?.intent || "general",
+                                { isRefreshAction: !isRethinkAction }
+                            );
+                        },
                     });
-                    const newReply = refreshed.replyText;
-                    const newDec = refreshed.decrypted;
-
-                    body.textContent = newReply;
-                    if (
-                        typeof meta.botHistoryIndex === "number" &&
-                        chatHistory[meta.botHistoryIndex]?.role === "model"
-                    ) {
-                        chatHistory[meta.botHistoryIndex].parts[0].text = newReply;
+                    const remainingDwell = 650 - (performance.now() - animStartedAt);
+                    if (remainingDwell > 0) {
+                        await new Promise((resolve) => setTimeout(resolve, remainingDwell));
                     }
 
+                    const newReply = refreshed.replyText;
+                    const newDec = refreshed.decrypted;
+                    const nextVariant = buildVariant(newReply, newDec);
+                    variants.push(nextVariant);
                     if (cacheNote) {
                         cacheNote.remove();
                         cacheNote = null;
                     }
-                    onSuccess(newDec);
+                    activeVariantIndex = variants.length - 1;
+                    renderVersionSwitcher();
+                    applyVariant(activeVariantIndex);
                     button.dataset.completed = "true";
                     button.disabled = true;
                 } catch (err) {
@@ -1577,6 +1831,7 @@
                     setIconLabel(button, failIcon, failLabel, "ui-icon--sm");
                     button.disabled = false;
                 } finally {
+                    actionThinkingRow.remove();
                     isSending = false;
                     lockBarButtons(false);
                     updateCounterAndButton();
@@ -1603,25 +1858,20 @@
                             forceRethink: true,
                             previousReply: body.textContent,
                         },
-                        onSuccess: () => {
-                            if (tagEl) {
-                                tagEl.className = "msg-tag msg-tag--local";
-                                setIconLabel(tagEl, "rethink", "AI再思考で更新済み", "ui-icon--sm");
-                            }
-                            if (qBarEl) {
-                                qBarEl.replaceChildren();
-                                qBarEl.hidden = true;
-                            }
-                            if (footerEl) {
-                                footerEl.className = "msg-search-footer msg-search-footer--local";
-                                setIconLabel(
-                                    footerEl,
-                                    "rethink",
-                                    "AI再思考モード（検索なし・思考レベル Medium）で回答を更新しました",
-                                    "ui-icon--sm"
-                                );
-                            }
+                        buildVariant: (newReply) => {
                             setIconLabel(rethinkBtn, "check-spark", "再思考で更新しました", "ui-icon--sm");
+                            return {
+                                label: `${variants.length + 1}回目（再思考）`,
+                                icon: "rethink",
+                                text: newReply,
+                                badge: "AI再思考で更新済み",
+                                badgeIcon: "rethink",
+                                tagClass: "msg-tag msg-tag--local",
+                                searchQueries: [],
+                                searchFooterText: "AI再思考モード（検索なし・思考レベル Medium）で回答を更新しました",
+                                searchFooterIcon: "rethink",
+                                searchFooterClass: "msg-search-footer--local",
+                            };
                         },
                     })
                 );
@@ -1654,75 +1904,8 @@
                         failIcon: "warn-tri",
                         failLabel: "再検索に失敗・もう一度試す",
                         extraPayload: { forceRefresh: true },
-                        onSuccess: (newDec) => {
+                        buildVariant: (newReply, newDec) => {
                             const limitReason = String(newDec.searchLimitFallbackReason || "");
-                            if (tagEl) {
-                                tagEl.className =
-                                    limitReason === "rate_limit"
-                                        ? "msg-tag msg-tag--local"
-                                        : "msg-tag msg-tag--grounded";
-                                setIconLabel(
-                                    tagEl,
-                                    limitReason === "cooldown_24h"
-                                        ? "vault-cache"
-                                        : limitReason === "rate_limit"
-                                        ? "book"
-                                        : newDec.grounded
-                                        ? "globe-search"
-                                        : "book",
-                                    limitReason === "cooldown_24h"
-                                        ? "24時間以内の保存検索＋AIで更新"
-                                        : limitReason === "rate_limit"
-                                        ? "学習知識・保存データで応答"
-                                        : newDec.grounded
-                                        ? "最新情報に更新済み"
-                                        : "通常AIで再取得",
-                                    "ui-icon--sm"
-                                );
-                            }
-                            if (qBarEl) {
-                                qBarEl.replaceChildren();
-                                const newQueries = Array.isArray(newDec.searchQueries)
-                                    ? newDec.searchQueries
-                                    : [];
-                                if (newQueries.length > 0) {
-                                    for (const q of newQueries) {
-                                        const pill = document.createElement("span");
-                                        pill.className = "search-query-pill";
-                                        setIconLabel(pill, "query-lens", q, "ui-icon--sm");
-                                        qBarEl.appendChild(pill);
-                                    }
-                                    qBarEl.hidden = false;
-                                } else {
-                                    qBarEl.hidden = true;
-                                }
-                            }
-                            if (footerEl) {
-                                footerEl.className =
-                                    limitReason === "rate_limit"
-                                        ? "msg-search-footer msg-search-footer--local"
-                                        : newDec.grounded
-                                        ? "msg-search-footer msg-search-footer--used"
-                                        : "msg-search-footer msg-search-footer--attempted";
-                                setIconLabel(
-                                    footerEl,
-                                    limitReason === "cooldown_24h"
-                                        ? "vault-cache"
-                                        : limitReason === "rate_limit"
-                                        ? "search-pause"
-                                        : newDec.grounded
-                                        ? "globe-search"
-                                        : "search-pause",
-                                    limitReason === "cooldown_24h"
-                                        ? "24時間以内のため再検索せず、保存済み検索情報＋AI学習知識から回答しました"
-                                        : limitReason === "rate_limit"
-                                        ? "再検索上限のためネット検索をスキップし、学習知識・保存データから回答しました"
-                                        : newDec.grounded
-                                        ? "ネット検索：再検索で最新情報へ更新しました"
-                                        : "ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新",
-                                    "ui-icon--sm"
-                                );
-                            }
                             setIconLabel(
                                 refreshBtn,
                                 limitReason === "rate_limit" ? "search-pause" : "check-spark",
@@ -1733,6 +1916,66 @@
                                     : "最新情報に更新しました",
                                 "ui-icon--sm"
                             );
+                            return {
+                                label:
+                                    limitReason === "cooldown_24h"
+                                        ? `${variants.length + 1}回目（保存検索+AI）`
+                                        : limitReason === "rate_limit"
+                                        ? `${variants.length + 1}回目（学習知識）`
+                                        : `${variants.length + 1}回目（再検索）`,
+                                icon:
+                                    limitReason === "cooldown_24h"
+                                        ? "vault-cache"
+                                        : limitReason === "rate_limit"
+                                        ? "book"
+                                        : newDec.grounded
+                                        ? "globe-search"
+                                        : "book",
+                                text: newReply,
+                                badge:
+                                    limitReason === "cooldown_24h"
+                                        ? "24時間以内の保存検索＋AIで更新"
+                                        : limitReason === "rate_limit"
+                                        ? "学習知識・保存データで応答"
+                                        : newDec.grounded
+                                        ? "最新情報に更新済み"
+                                        : "通常AIで再取得",
+                                badgeIcon:
+                                    limitReason === "cooldown_24h"
+                                        ? "vault-cache"
+                                        : limitReason === "rate_limit"
+                                        ? "book"
+                                        : newDec.grounded
+                                        ? "globe-search"
+                                        : "book",
+                                tagClass:
+                                    limitReason === "rate_limit"
+                                        ? "msg-tag msg-tag--local"
+                                        : "msg-tag msg-tag--grounded",
+                                searchQueries: Array.isArray(newDec.searchQueries) ? newDec.searchQueries : [],
+                                searchFooterText:
+                                    limitReason === "cooldown_24h"
+                                        ? "24時間以内のため再検索せず、保存済み検索情報＋AI学習知識から回答しました"
+                                        : limitReason === "rate_limit"
+                                        ? "再検索上限のためネット検索をスキップし、学習知識・保存データから回答しました"
+                                        : newDec.grounded
+                                        ? "ネット検索：再検索で最新情報へ更新しました"
+                                        : "ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新",
+                                searchFooterIcon:
+                                    limitReason === "cooldown_24h"
+                                        ? "vault-cache"
+                                        : limitReason === "rate_limit"
+                                        ? "search-pause"
+                                        : newDec.grounded
+                                        ? "globe-search"
+                                        : "search-pause",
+                                searchFooterClass:
+                                    limitReason === "rate_limit"
+                                        ? "msg-search-footer--local"
+                                        : newDec.grounded
+                                        ? "msg-search-footer--used"
+                                        : "msg-search-footer--attempted",
+                            };
                         },
                     })
                 );
@@ -1767,10 +2010,23 @@
                 ? "routing"
                 : mode === "retrying"
                 ? "retrying"
+                : mode === "rethink"
+                ? "rethink"
                 : "local";
         const modeChanged = row._currentMode !== normalizedMode;
         row._currentMode = normalizedMode;
         row._currentFallback = Boolean(isFallback);
+
+        if (normalizedMode === "rethink") {
+            row._bubbleEl.className = "thinking-bubble thinking-bubble--rethink";
+            if (modeChanged) {
+                row._stageEl.className = "santa-rethink-stage";
+                row._stageEl.replaceChildren(buildSantaRethinkSvg());
+            }
+            row._titleEl.textContent = "サンタさんがツリーの灯りのもとでじっくり考え直しています...";
+            row._subTextEl.textContent = "再度思考モード（Medium・検索なし）でより分かりやすく練り直し中";
+            return;
+        }
 
         if (normalizedMode === "retrying") {
             row._bubbleEl.className = "thinking-bubble thinking-bubble--retrying";
@@ -1808,9 +2064,13 @@
                 row._stageEl.className = "santa-search-stage";
                 row._stageEl.replaceChildren(buildSantaSearchSvg());
             }
-            row._titleEl.textContent = "サンタさんがネットの最新情報を探索中です...";
+            row._titleEl.textContent = options.isRefreshAction
+                ? "サンタさんがクリスマスレーダーで最新情報を再探索中です..."
+                : "サンタさんがネットの最新情報を探索中です...";
             row._subTextEl.textContent = options.slowNotice
                 ? "検索に少し時間がかかっています（Wi-Fi環境もご確認ください）"
+                : options.isRefreshAction
+                ? "星明かりの北極地球儀で最新情報をスキャン中"
                 : "世界の相場・最新ニュースをライブ検索中";
             return;
         }
@@ -1839,7 +2099,7 @@
         }
     }
 
-    function createThinkingElement(initialMode = "local", intent = "general") {
+    function createThinkingElement(initialMode = "local", intent = "general", options = {}) {
         const row = document.createElement("div");
         row.className = "msg-row msg-row--bot";
         row.setAttribute("role", "status");
@@ -1885,7 +2145,7 @@
         row._subTextEl = subText;
         row._currentMode = "";
 
-        setThinkingPhase(row, initialMode, false, intent);
+        setThinkingPhase(row, initialMode, false, intent, options);
 
         return row;
     }

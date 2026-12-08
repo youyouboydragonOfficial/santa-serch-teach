@@ -998,6 +998,56 @@ body {
     white-space: pre-wrap;
 }
 
+.msg-version-switcher {
+    margin-top: 10px;
+    padding: 7px 9px;
+    border-radius: 12px;
+    background: rgba(248, 251, 255, 0.06);
+    border: 1px solid rgba(232, 201, 135, 0.24);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.msg-version-switcher[hidden] {
+    display: none;
+}
+
+.version-switcher-caption {
+    font-size: 0.68rem;
+    color: var(--frost-muted);
+    margin-right: 4px;
+}
+
+.version-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(234, 242, 252, 0.24);
+    background: rgba(248, 251, 255, 0.06);
+    color: var(--frost-muted);
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.version-tab-btn:hover {
+    background: rgba(248, 251, 255, 0.14);
+    color: var(--snow-white);
+}
+
+.version-tab-btn--active {
+    background: rgba(253, 230, 138, 0.16);
+    border-color: rgba(253, 230, 138, 0.56);
+    color: var(--gold-bright);
+    font-weight: 600;
+}
+
 .msg-body--paragraphs {
     display: flex;
     flex-direction: column;
@@ -1185,10 +1235,23 @@ body {
     color: #fed7aa;
 }
 
+.thinking-bubble--rethink {
+    background: linear-gradient(135deg, rgba(62, 16, 36, 0.92), rgba(14, 42, 38, 0.92));
+    border-color: rgba(253, 224, 71, 0.56);
+    box-shadow:
+        0 14px 36px rgba(12, 8, 18, 0.46),
+        0 0 28px rgba(251, 191, 36, 0.18);
+}
+
+.thinking-bubble--rethink .thinking-copy__title {
+    color: #fef08a;
+}
+
 .santa-search-stage,
 .santa-book-stage,
 .santa-compass-stage,
-.santa-relay-stage {
+.santa-relay-stage,
+.santa-rethink-stage {
     position: relative;
     width: 92px;
     height: 60px;
@@ -1198,7 +1261,8 @@ body {
 .santa-search-svg,
 .santa-book-svg,
 .santa-compass-svg,
-.santa-relay-svg {
+.santa-relay-svg,
+.santa-rethink-svg {
     width: 100%;
     height: 100%;
     overflow: visible;
@@ -1254,6 +1318,38 @@ body {
 
 .search-spark--delay {
     animation-delay: 0.55s;
+}
+
+.santa-search-snow {
+    animation: search-snow-drift 2.1s ease-in-out infinite alternate;
+}
+
+.santa-search-snow--delay {
+    animation-delay: 0.75s;
+}
+
+.rethink-tree-star {
+    transform-origin: 73px 16px;
+    animation: rethink-star-twinkle 1.4s ease-in-out infinite alternate;
+}
+
+.rethink-thought-orb {
+    transform-origin: 48px 20px;
+    animation: rethink-orb-float 1.9s ease-in-out infinite alternate;
+}
+
+.rethink-thought-orb--delay {
+    animation-delay: 0.6s;
+}
+
+.rethink-magic-ring {
+    transform-origin: 73px 38px;
+    animation: globe-spin 6.5s linear infinite;
+}
+
+.santa-rethink-actor {
+    transform-origin: 24px 39px;
+    animation: santa-nod 1.6s ease-in-out infinite alternate;
 }
 
 /* 検索なしモード（北極の書庫・羽ペン＆キャンドル灯） */
@@ -1331,6 +1427,21 @@ body {
 @keyframes spark-pulse {
     0% { opacity: 0.25; transform: scale(0.75); }
     100% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes search-snow-drift {
+    0% { opacity: 0.35; transform: translate3d(-2px, -3px, 0) scale(0.85); }
+    100% { opacity: 1; transform: translate3d(2px, 4px, 0) scale(1.15); }
+}
+
+@keyframes rethink-star-twinkle {
+    0% { opacity: 0.68; transform: scale(0.88) rotate(-8deg); }
+    100% { opacity: 1; transform: scale(1.16) rotate(8deg); }
+}
+
+@keyframes rethink-orb-float {
+    0% { opacity: 0.35; transform: translate3d(0, 3px, 0) scale(0.8); }
+    100% { opacity: 1; transform: translate3d(2px, -5px, 0) scale(1.18); }
 }
 
 .thinking-copy {
@@ -1657,7 +1768,8 @@ body {
     .santa-search-stage,
     .santa-book-stage,
     .santa-compass-stage,
-    .santa-relay-stage {
+    .santa-relay-stage,
+    .santa-rethink-stage {
         width: 76px;
         height: 52px;
     }
@@ -1704,6 +1816,11 @@ body {
     .book-spark,
     .compass-needle,
     .relay-wave,
+    .santa-search-snow,
+    .rethink-tree-star,
+    .rethink-thought-orb,
+    .rethink-magic-ring,
+    .santa-rethink-actor,
     .aurora-dots span,
     .msg-row,
     .chat-workspace {
