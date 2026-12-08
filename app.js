@@ -6,11 +6,11 @@
     // =========================================================================
     const WORKER_URL = "https://santa-chat-proxy.t57181150-c2d.workers.dev";
     const MAX_INPUT_LENGTH = 200;
-    const MAX_HISTORY_MESSAGES = 12; // API文脈送信用の直近6往復（ユーザー送信回数自体は無制限）
+    const MAX_HISTORY_MESSAGES = 15; // API文脈送信用の直近7往復＋今回入力（奇数上限・送信回数自体は完全に無制限）
     const HKDF_INFO = "santa-vault-unlock-v1";
     const RETRY_WINDOW_MS = 5_000;
-    const CONNECT_TIMEOUT_MS = 7_500;
-    const STREAM_IDLE_TIMEOUT_MS = 28_000;
+    const CONNECT_TIMEOUT_MS = 8_500;
+    const STREAM_IDLE_TIMEOUT_MS = 42_000;
 
     // =========================================================================
     // メモリ内状態のみ保持（ブラウザ永続保存・Cookie 未使用）
@@ -2421,6 +2421,30 @@
         }
     }
 
+    function buildRecentHistoryForApi(sourceHistory) {
+        const sliced = Array.isArray(sourceHistory) ? sourceHistory.slice(-MAX_HISTORY_MESSAGES) : [];
+        const normalized = [];
+        for (const item of sliced) {
+            const role = item?.role === "model" ? "model" : item?.role === "user" ? "user" : null;
+            const text = typeof item?.parts?.[0]?.text === "string" ? item.parts[0].text.trim() : "";
+            if (!role || !text) continue;
+            normalized.push({ role, parts: [{ text }] });
+        }
+        while (normalized.length > 1 && normalized[0].role !== "user") {
+            normalized.shift();
+        }
+        const alternating = [];
+        for (const msg of normalized) {
+            const prev = alternating[alternating.length - 1];
+            if (prev && prev.role === msg.role) {
+                prev.parts[0].text = `${prev.parts[0].text}\n${msg.parts[0].text}`;
+            } else {
+                alternating.push(msg);
+            }
+        }
+        return alternating;
+    }
+
     function autoResizeTextarea() {
         if (!chatRefs) return;
         chatRefs.input.style.height = "auto";
@@ -2942,7 +2966,9 @@
                         if (!line) continue;
 
                         const evt = JSON.parse(line);
-                        if (evt?.type === "phase" && typeof onPhase === "function") {
+                        if (evt?.type === "heartbeat") {
+                            continue;
+                        } else if (evt?.type === "phase" && typeof onPhase === "function") {
                             await onPhase(evt.mode, Boolean(evt.fallback));
                         } else if (evt?.type === "result") {
                             finalResult = evt;
@@ -2953,7 +2979,9 @@
                 const tail = buffer.trim();
                 if (tail) {
                     const evt = JSON.parse(tail);
-                    if (evt?.type === "phase" && typeof onPhase === "function") {
+                    if (evt?.type === "heartbeat") {
+                        // keepalive ignored cleanly
+                    } else if (evt?.type === "phase" && typeof onPhase === "function") {
                         await onPhase(evt.mode, Boolean(evt.fallback));
                     } else if (evt?.type === "result") {
                         finalResult = evt;
@@ -3033,7 +3061,7 @@
             parts: [{ text: rawText }],
         });
 
-        const recentHistory = chatHistory.slice(-MAX_HISTORY_MESSAGES);
+        const recentHistory = buildRecentHistoryForApi(chatHistory);
         const baseJudgment = analyzeGiftRequest(rawText);
         const dialogContext = classifyUserDialogContext(rawText, baseJudgment);
         const judgment = {
