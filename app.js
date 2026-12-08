@@ -24,6 +24,7 @@
     let isUnlocking = false;
     let isSending = false;
     let webSearchEnabled = true;
+    let activeCacheBars = [];
     let triggerChristmasSparkleBurst = null;
 
     // 認証ゲート要素
@@ -1504,10 +1505,14 @@
                 cacheBar.appendChild(cacheNote);
             }
 
+            let rethinkBtnRef = null;
+            let refreshBtnRef = null;
             const actionButtons = [];
             const lockBarButtons = (locked) => {
                 for (const btn of actionButtons) {
                     if (btn.dataset.completed === "true") {
+                        btn.disabled = true;
+                    } else if (btn === refreshBtnRef && !webSearchEnabled) {
                         btn.disabled = true;
                     } else {
                         btn.disabled = locked;
@@ -1621,6 +1626,7 @@
                     })
                 );
                 actionButtons.push(rethinkBtn);
+                rethinkBtnRef = rethinkBtn;
                 cacheBar.appendChild(rethinkBtn);
             }
 
@@ -1628,14 +1634,18 @@
                 const refreshBtn = document.createElement("button");
                 refreshBtn.type = "button";
                 refreshBtn.className = "cache-refresh-btn";
-                setIconLabel(
-                    refreshBtn,
-                    isSearchOriginated ? "refresh-search" : "globe-search",
-                    isSearchOriginated
-                        ? "情報が古い・微妙に違う（再検索する）"
-                        : "ネット検索で最新確認・保存",
-                    "ui-icon--sm"
-                );
+                const activeIcon = isSearchOriginated ? "refresh-search" : "globe-search";
+                const activeLabel = isSearchOriginated
+                    ? "情報が古い・微妙に違う（再検索する）"
+                    : "ネット検索で最新確認・保存";
+                refreshBtn.dataset.activeIcon = activeIcon;
+                refreshBtn.dataset.activeLabel = activeLabel;
+                if (webSearchEnabled) {
+                    setIconLabel(refreshBtn, activeIcon, activeLabel, "ui-icon--sm");
+                } else {
+                    refreshBtn.disabled = true;
+                    setIconLabel(refreshBtn, "search-pause", "ネット検索 OFF 中のため無効", "ui-icon--sm");
+                }
                 refreshBtn.addEventListener("click", () =>
                     runBubbleAction({
                         button: refreshBtn,
@@ -1645,12 +1655,28 @@
                         failLabel: "再検索に失敗・もう一度試す",
                         extraPayload: { forceRefresh: true },
                         onSuccess: (newDec) => {
+                            const limitReason = String(newDec.searchLimitFallbackReason || "");
                             if (tagEl) {
-                                tagEl.className = "msg-tag msg-tag--grounded";
+                                tagEl.className =
+                                    limitReason === "rate_limit"
+                                        ? "msg-tag msg-tag--local"
+                                        : "msg-tag msg-tag--grounded";
                                 setIconLabel(
                                     tagEl,
-                                    newDec.grounded ? "globe-search" : "book",
-                                    newDec.grounded ? "最新情報に更新済み" : "通常AIで再取得",
+                                    limitReason === "cooldown_24h"
+                                        ? "vault-cache"
+                                        : limitReason === "rate_limit"
+                                        ? "book"
+                                        : newDec.grounded
+                                        ? "globe-search"
+                                        : "book",
+                                    limitReason === "cooldown_24h"
+                                        ? "24時間以内の保存検索＋AIで更新"
+                                        : limitReason === "rate_limit"
+                                        ? "学習知識・保存データで応答"
+                                        : newDec.grounded
+                                        ? "最新情報に更新済み"
+                                        : "通常AIで再取得",
                                     "ui-icon--sm"
                                 );
                             }
@@ -1672,28 +1698,58 @@
                                 }
                             }
                             if (footerEl) {
-                                footerEl.className = newDec.grounded
-                                    ? "msg-search-footer msg-search-footer--used"
-                                    : "msg-search-footer msg-search-footer--attempted";
+                                footerEl.className =
+                                    limitReason === "rate_limit"
+                                        ? "msg-search-footer msg-search-footer--local"
+                                        : newDec.grounded
+                                        ? "msg-search-footer msg-search-footer--used"
+                                        : "msg-search-footer msg-search-footer--attempted";
                                 setIconLabel(
                                     footerEl,
-                                    newDec.grounded ? "globe-search" : "search-pause",
-                                    newDec.grounded
+                                    limitReason === "cooldown_24h"
+                                        ? "vault-cache"
+                                        : limitReason === "rate_limit"
+                                        ? "search-pause"
+                                        : newDec.grounded
+                                        ? "globe-search"
+                                        : "search-pause",
+                                    limitReason === "cooldown_24h"
+                                        ? "24時間以内のため再検索せず、保存済み検索情報＋AI学習知識から回答しました"
+                                        : limitReason === "rate_limit"
+                                        ? "再検索上限のためネット検索をスキップし、学習知識・保存データから回答しました"
+                                        : newDec.grounded
                                         ? "ネット検索：再検索で最新情報へ更新しました"
                                         : "ネット検索：再検索を試みましたが上限・混雑のため通常AIで更新",
                                     "ui-icon--sm"
                                 );
                             }
-                            setIconLabel(refreshBtn, "check-spark", "最新情報に更新しました", "ui-icon--sm");
+                            setIconLabel(
+                                refreshBtn,
+                                limitReason === "rate_limit" ? "search-pause" : "check-spark",
+                                limitReason === "cooldown_24h"
+                                    ? "24時間以内・保存検索で応答済み"
+                                    : limitReason === "rate_limit"
+                                    ? "再検索上限・学習データで応答済み"
+                                    : "最新情報に更新しました",
+                                "ui-icon--sm"
+                            );
                         },
                     })
                 );
                 actionButtons.push(refreshBtn);
+                refreshBtnRef = refreshBtn;
                 cacheBar.appendChild(refreshBtn);
             }
 
             if (cacheBar.children.length > 0) {
                 row.appendChild(cacheBar);
+                activeCacheBars.push({
+                    bar: cacheBar,
+                    cacheNote,
+                    buttons: actionButtons,
+                    refreshBtn: refreshBtnRef,
+                    rethinkBtn: rethinkBtnRef,
+                });
             }
         }
 
@@ -1859,6 +1915,40 @@
         );
     }
 
+    function retirePreviousActionBars() {
+        for (const entry of activeCacheBars) {
+            for (const btn of entry.buttons || []) {
+                btn.disabled = true;
+                btn.remove();
+            }
+            if (entry.bar && entry.bar.children.length === 0) {
+                entry.bar.remove();
+            }
+        }
+        activeCacheBars = [];
+    }
+
+    function syncActiveRefreshButtons() {
+        for (const entry of activeCacheBars) {
+            const btn = entry.refreshBtn;
+            if (!btn || !btn.parentNode || btn.dataset.completed === "true") {
+                continue;
+            }
+            if (webSearchEnabled) {
+                btn.disabled = isSending;
+                setIconLabel(
+                    btn,
+                    btn.dataset.activeIcon || "refresh-search",
+                    btn.dataset.activeLabel || "情報が古い・微妙に違う（再検索する）",
+                    "ui-icon--sm"
+                );
+            } else {
+                btn.disabled = true;
+                setIconLabel(btn, "search-pause", "ネット検索 OFF 中のため無効", "ui-icon--sm");
+            }
+        }
+    }
+
     function updateSearchToggleUi() {
         if (!chatRefs?.searchToggleButton) return;
         const btn = chatRefs.searchToggleButton;
@@ -1881,6 +1971,7 @@
                 ? "ネット検索: ON"
                 : "ネット検索: OFF";
         }
+        syncActiveRefreshButtons();
     }
 
     function updateCounterAndButton() {
@@ -1919,6 +2010,7 @@
         chatHistory = [];
         santaThoughtNotes = [];
         webSearchEnabled = true;
+        activeCacheBars = [];
 
         const workspace = document.createElement("div");
         workspace.className = "chat-workspace";
@@ -2171,6 +2263,7 @@
         authSession = { token: null, aesKey: null };
         isSending = false;
         webSearchEnabled = true;
+        activeCacheBars = [];
         chatRefs = null;
         chatMount.replaceChildren();
         chatMount.hidden = true;
@@ -2498,6 +2591,7 @@
         }
 
         isSending = true;
+        retirePreviousActionBars();
         chatRefs.input.value = "";
         autoResizeTextarea();
         chatRefs.input.disabled = true;
