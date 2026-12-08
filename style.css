@@ -1247,6 +1247,19 @@ body {
     color: #fef08a;
 }
 
+.thinking-bubble--cooldown {
+    background: linear-gradient(135deg, rgba(8, 20, 44, 0.96), rgba(38, 16, 40, 0.94), rgba(10, 36, 36, 0.95));
+    border-color: rgba(253, 230, 138, 0.54);
+    box-shadow:
+        0 16px 40px rgba(4, 10, 28, 0.56),
+        0 0 32px rgba(251, 191, 36, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.thinking-bubble--cooldown .thinking-copy__title {
+    color: #fde68a;
+}
+
 .santa-search-stage,
 .santa-book-stage,
 .santa-compass-stage,
@@ -1258,6 +1271,18 @@ body {
     flex-shrink: 0;
 }
 
+.santa-cooldown-stage {
+    position: relative;
+    width: 132px;
+    height: 84px;
+    flex-shrink: 0;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(253, 230, 138, 0.3);
+    background: linear-gradient(180deg, #050f26 0%, #0b1f42 56%, #123347 100%);
+    box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.15);
+}
+
 .santa-search-svg,
 .santa-book-svg,
 .santa-compass-svg,
@@ -1266,6 +1291,122 @@ body {
     width: 100%;
     height: 100%;
     overflow: visible;
+}
+
+.santa-cooldown-svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.cooldown-aurora {
+    animation: cooldown-aurora-wave 6.2s ease-in-out infinite alternate;
+}
+
+.cooldown-moon-halo {
+    transform-origin: 100px 21px;
+    animation: cooldown-moon-breathe 4.4s ease-in-out infinite alternate;
+}
+
+.cooldown-sleigh-group {
+    animation: cooldown-sleigh-glide 11s ease-in-out infinite;
+}
+
+.cooldown-reindeer-nose {
+    animation: cooldown-rudolph-glow 1.1s ease-in-out infinite alternate;
+}
+
+.cooldown-sleigh-trail {
+    animation: cooldown-trail-spark 1.8s ease-in-out infinite alternate;
+}
+
+.cooldown-hearth-window {
+    animation: cooldown-hearth-flicker 1.9s ease-in-out infinite alternate;
+}
+
+.cooldown-smoke {
+    transform-origin: 41px 43px;
+    animation: cooldown-smoke-rise 4.2s ease-out infinite;
+}
+
+.cooldown-smoke--2 {
+    animation-delay: 1.4s;
+}
+
+.cooldown-smoke--3 {
+    animation-delay: 2.8s;
+}
+
+.cooldown-tree-bulb {
+    animation: cooldown-bulb-twinkle 1.6s ease-in-out infinite alternate;
+}
+
+.cooldown-tree-bulb--2 {
+    animation-delay: 0.55s;
+}
+
+.cooldown-tree-bulb--3 {
+    animation-delay: 1.1s;
+}
+
+.cooldown-snow-far {
+    animation: cooldown-snow-fall 8.5s linear infinite;
+}
+
+.cooldown-snow-mid {
+    animation: cooldown-snow-fall 5.8s linear infinite;
+    animation-delay: -2.4s;
+}
+
+.cooldown-snow-near {
+    animation: cooldown-snow-fall 4.1s linear infinite;
+    animation-delay: -1.1s;
+}
+
+.cooldown-progress-wrap {
+    margin-top: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+}
+
+.cooldown-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.71rem;
+    color: var(--frost-muted);
+}
+
+.cooldown-countdown-pill {
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: #fde68a;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(253, 230, 138, 0.36);
+    border-radius: 999px;
+    padding: 1px 8px;
+    white-space: nowrap;
+}
+
+.cooldown-progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cooldown-progress-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #34d399 0%, #fde68a 52%, #fb7185 100%);
+    box-shadow: 0 0 10px rgba(253, 230, 138, 0.45);
+    transition: width 280ms linear;
 }
 
 .relay-wave {
@@ -1442,6 +1583,59 @@ body {
 @keyframes rethink-orb-float {
     0% { opacity: 0.35; transform: translate3d(0, 3px, 0) scale(0.8); }
     100% { opacity: 1; transform: translate3d(2px, -5px, 0) scale(1.18); }
+}
+
+@keyframes cooldown-aurora-wave {
+    0% { opacity: 0.48; transform: translate3d(-4px, 0, 0) scaleY(0.96); }
+    50% { opacity: 0.85; transform: translate3d(3px, -2px, 0) scaleY(1.06); }
+    100% { opacity: 0.56; transform: translate3d(6px, 1px, 0) scaleY(0.98); }
+}
+
+@keyframes cooldown-moon-breathe {
+    0% { opacity: 0.62; transform: scale(0.96); }
+    100% { opacity: 0.96; transform: scale(1.06); }
+}
+
+@keyframes cooldown-sleigh-glide {
+    0% { transform: translate3d(-54px, 4px, 0) rotate(-3deg); opacity: 0.9; }
+    25% { transform: translate3d(-12px, -3px, 0) rotate(-1deg); opacity: 1; }
+    50% { transform: translate3d(34px, -1px, 0) rotate(2deg); opacity: 1; }
+    78% { transform: translate3d(84px, -6px, 0) rotate(-2deg); opacity: 0.92; }
+    100% { transform: translate3d(118px, -10px, 0) rotate(-4deg); opacity: 0; }
+}
+
+@keyframes cooldown-rudolph-glow {
+    0% { opacity: 0.65; transform: scale(0.88); }
+    100% { opacity: 1; transform: scale(1.3); }
+}
+
+@keyframes cooldown-trail-spark {
+    0% { opacity: 0.25; }
+    100% { opacity: 0.95; }
+}
+
+@keyframes cooldown-hearth-flicker {
+    0% { opacity: 0.72; }
+    50% { opacity: 1; }
+    100% { opacity: 0.82; }
+}
+
+@keyframes cooldown-smoke-rise {
+    0% { opacity: 0.72; transform: translate3d(0, 0, 0) scale(0.6); }
+    50% { opacity: 0.48; transform: translate3d(4px, -10px, 0) scale(1.08); }
+    100% { opacity: 0; transform: translate3d(9px, -21px, 0) scale(1.45); }
+}
+
+@keyframes cooldown-bulb-twinkle {
+    0% { opacity: 0.4; }
+    100% { opacity: 1; }
+}
+
+@keyframes cooldown-snow-fall {
+    0% { transform: translate3d(0, -18px, 0); opacity: 0.1; }
+    15% { opacity: 0.92; }
+    85% { opacity: 0.85; }
+    100% { transform: translate3d(6px, 76px, 0); opacity: 0; }
 }
 
 .thinking-copy {
@@ -1774,6 +1968,11 @@ body {
         height: 52px;
     }
 
+    .santa-cooldown-stage {
+        width: 108px;
+        height: 70px;
+    }
+
     .thinking-copy__title {
         font-size: 0.83rem;
     }
@@ -1821,6 +2020,17 @@ body {
     .rethink-thought-orb,
     .rethink-magic-ring,
     .santa-rethink-actor,
+    .cooldown-aurora,
+    .cooldown-moon-halo,
+    .cooldown-sleigh-group,
+    .cooldown-reindeer-nose,
+    .cooldown-sleigh-trail,
+    .cooldown-hearth-window,
+    .cooldown-smoke,
+    .cooldown-tree-bulb,
+    .cooldown-snow-far,
+    .cooldown-snow-mid,
+    .cooldown-snow-near,
     .aurora-dots span,
     .msg-row,
     .chat-workspace {

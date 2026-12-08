@@ -9,6 +9,7 @@
     const MAX_HISTORY_MESSAGES = 15; // API文脈送信用の直近7往復＋今回入力（奇数上限・送信回数自体は完全に無制限）
     const HKDF_INFO = "santa-vault-unlock-v1";
     const RETRY_WINDOW_MS = 5_000;
+    const COOLDOWN_LAST_CHANCE_MS = 60_000;
     const CONNECT_TIMEOUT_MS = 8_500;
     const STREAM_IDLE_TIMEOUT_MS = 42_000;
 
@@ -1549,6 +1550,177 @@
         return svg;
     }
 
+    function buildSantaMinuteWaitSvg() {
+        const svg = createSvgElement("svg", {
+            class: "santa-cooldown-svg",
+            viewBox: "0 0 132 84",
+            fill: "none",
+            "aria-hidden": "true",
+        });
+
+        // 1. 夜空の瞬く星々
+        for (const [cx, cy, r, fill] of [
+            [16, 13, 1.1, "#FDE68A"],
+            [33, 9, 0.85, "#E0F2FE"],
+            [56, 15, 1, "#FEF08A"],
+            [74, 11, 0.9, "#FFFFFF"],
+            [117, 13, 1.15, "#FDE68A"],
+            [122, 31, 0.85, "#BAE6FD"],
+        ]) {
+            svg.appendChild(createSvgElement("circle", { cx, cy, r, fill, opacity: "0.9" }));
+        }
+
+        // 2. 北極オーロラのゆらめきリボン
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "cooldown-aurora",
+                d: "M-4 28 C18 14, 42 30, 68 18 C92 7, 114 22, 136 12 L136 27 C114 34, 90 22, 66 31 C42 40, 18 26, -4 37 Z",
+                fill: "rgba(52, 211, 153, 0.24)",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                class: "cooldown-aurora",
+                d: "M6 21 C34 10, 56 24, 84 14 C104 7, 118 17, 136 9 L136 16 C116 24, 100 15, 82 22 C54 32, 32 19, 6 29 Z",
+                fill: "rgba(56, 189, 248, 0.2)",
+            })
+        );
+
+        // 3. 満月とやわらかな月光ハロー
+        const moonHalo = createSvgElement("g", { class: "cooldown-moon-halo" });
+        moonHalo.appendChild(createSvgElement("circle", { cx: "100", cy: "21", r: "15", fill: "rgba(254, 240, 138, 0.14)" }));
+        moonHalo.appendChild(createSvgElement("circle", { cx: "100", cy: "21", r: "10", fill: "rgba(254, 243, 199, 0.24)" }));
+        svg.appendChild(moonHalo);
+        svg.appendChild(createSvgElement("circle", { cx: "100", cy: "21", r: "6.4", fill: "#FEF3C7" }));
+
+        // 4. 遠景の雪山
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M0 64 L22 44 L44 58 L69 39 L94 56 L116 42 L132 54 L132 84 L0 84 Z",
+                fill: "#102846",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M69 39 L76 47 L71 46 L68 50 L63 46 Z",
+                fill: "#CBD5E1",
+                opacity: "0.75",
+            })
+        );
+
+        // 5. 夜空を駆けるサンタさんのソリ＆トナカイ編隊
+        const sleighGroup = createSvgElement("g", { class: "cooldown-sleigh-group" });
+        // キラキラ光の軌跡
+        sleighGroup.appendChild(
+            createSvgElement("path", {
+                class: "cooldown-sleigh-trail",
+                d: "M-8 29 Q4 28 14 26",
+                stroke: "#FDE68A",
+                "stroke-width": "1.2",
+                "stroke-dasharray": "2 2.4",
+                "stroke-linecap": "round",
+            })
+        );
+        // ソリ本体＆ランナー
+        sleighGroup.appendChild(
+            createSvgElement("path", {
+                d: "M12 28 Q20 31 28 28 Q31 27 32 24",
+                stroke: "#FDE68A",
+                "stroke-width": "1.3",
+                "stroke-linecap": "round",
+            })
+        );
+        sleighGroup.appendChild(
+            createSvgElement("path", {
+                d: "M13 26 L12 20 Q17 17 20 21 L26 21 L28 26 Z",
+                fill: "#E11D48",
+                stroke: "#FDE68A",
+                "stroke-width": "0.8",
+            })
+        );
+        // サンタ帽子
+        sleighGroup.appendChild(createSvgElement("circle", { cx: "21", cy: "18.5", r: "2.3", fill: "#FDE2C8" }));
+        sleighGroup.appendChild(createSvgElement("path", { d: "M18.5 17.5 L21 13.5 L23.5 17.5 Z", fill: "#E11D48" }));
+        // 手綱と2頭のトナカイ
+        sleighGroup.appendChild(
+            createSvgElement("line", {
+                x1: "26",
+                y1: "22",
+                x2: "47",
+                y2: "19",
+                stroke: "rgba(253, 230, 138, 0.72)",
+                "stroke-width": "0.8",
+            })
+        );
+        for (const rx of [35, 45]) {
+            sleighGroup.appendChild(createSvgElement("ellipse", { cx: String(rx), cy: "22", rx: "3.4", ry: "1.9", fill: "#92400E" }));
+            sleighGroup.appendChild(createSvgElement("circle", { cx: String(rx + 3.4), cy: "19.5", r: "1.6", fill: "#B45309" }));
+            sleighGroup.appendChild(createSvgElement("path", { d: `M${rx + 3} 18 L${rx + 2} 15.2 M${rx + 3.6} 18 L${rx + 4.8} 15.5`, stroke: "#FDE68A", "stroke-width": "0.8", "stroke-linecap": "round" }));
+        }
+        // 先頭ルドルフの赤い光
+        sleighGroup.appendChild(createSvgElement("circle", { class: "cooldown-reindeer-nose", cx: "50.3", cy: "19.5", r: "1.4", fill: "#FB7185" }));
+        svg.appendChild(sleighGroup);
+
+        // 6. 中景のもみの木林＆手前の雪丘
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M0 70 Q36 58 76 66 Q106 72 132 63 L132 84 L0 84 Z",
+                fill: "#0F2F3B",
+            })
+        );
+        svg.appendChild(
+            createSvgElement("path", {
+                d: "M0 74 Q44 65 86 73 Q112 77 132 70 L132 84 L0 84 Z",
+                fill: "#E2E8F0",
+                opacity: "0.92",
+            })
+        );
+
+        // 7. 暖炉の煙が出る雪の小屋
+        // 立ち上る煙（3つずらし）
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-smoke", cx: "41", cy: "43", r: "2.3", fill: "rgba(226, 232, 240, 0.65)" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-smoke cooldown-smoke--2", cx: "42", cy: "42", r: "2.7", fill: "rgba(226, 232, 240, 0.55)" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-smoke cooldown-smoke--3", cx: "40", cy: "43", r: "2", fill: "rgba(226, 232, 240, 0.5)" }));
+        // 煙突
+        svg.appendChild(createSvgElement("rect", { x: "38", y: "44", width: "6", height: "10", rx: "1", fill: "#991B1B" }));
+        // 小屋壁・屋根
+        svg.appendChild(createSvgElement("rect", { x: "20", y: "55", width: "30", height: "18", rx: "2", fill: "#78350F", stroke: "#451A03", "stroke-width": "0.8" }));
+        svg.appendChild(createSvgElement("path", { d: "M16 56 L35 42 L54 56 Z", fill: "#1E293B" }));
+        svg.appendChild(createSvgElement("path", { d: "M15 56 L35 41 L55 56 L51 56 L35 44 L19 56 Z", fill: "#F8FAFC" }));
+        // ドア＆温かい暖炉色の窓
+        svg.appendChild(createSvgElement("rect", { x: "32", y: "62", width: "6", height: "11", rx: "1", fill: "#451A03" }));
+        svg.appendChild(createSvgElement("rect", { class: "cooldown-hearth-window", x: "23", y: "60", width: "6", height: "6", rx: "1", fill: "#FDE047" }));
+        svg.appendChild(createSvgElement("rect", { class: "cooldown-hearth-window", x: "41", y: "60", width: "6", height: "6", rx: "1", fill: "#FBBF24" }));
+
+        // 8. 屋外のクリスマスツリー＆点滅ライト
+        svg.appendChild(createSvgElement("rect", { x: "94", y: "66", width: "4", height: "7", fill: "#78350F" }));
+        svg.appendChild(createSvgElement("path", { d: "M96 42 L85 57 L91 57 L82 67 L110 67 L101 57 L107 57 Z", fill: "#0F766E" }));
+        svg.appendChild(createSvgElement("circle", { cx: "96", cy: "40.5", r: "2", fill: "#FDE047" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-tree-bulb", cx: "93", cy: "52", r: "1.4", fill: "#FB7185" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-tree-bulb cooldown-tree-bulb--2", cx: "100", cy: "56", r: "1.4", fill: "#FDE047" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-tree-bulb cooldown-tree-bulb--3", cx: "90", cy: "62", r: "1.4", fill: "#38BDF8" }));
+        svg.appendChild(createSvgElement("circle", { class: "cooldown-tree-bulb", cx: "101", cy: "63", r: "1.4", fill: "#FDE047" }));
+
+        // 9. 奥行きある3層パララックス降雪
+        const farSnow = createSvgElement("g", { class: "cooldown-snow-far" });
+        for (const [cx, cy] of [[12, 8], [38, 18], [62, 6], [88, 16], [112, 10], [126, 22]]) {
+            farSnow.appendChild(createSvgElement("circle", { cx, cy, r: "0.9", fill: "#E2E8F0", opacity: "0.7" }));
+        }
+        const midSnow = createSvgElement("g", { class: "cooldown-snow-mid" });
+        for (const [cx, cy] of [[24, 14], [52, 24], [78, 12], [105, 26], [14, 30]]) {
+            midSnow.appendChild(createSvgElement("circle", { cx, cy, r: "1.2", fill: "#F8FAFC", opacity: "0.85" }));
+        }
+        const nearSnow = createSvgElement("g", { class: "cooldown-snow-near" });
+        for (const [cx, cy] of [[44, 10], [72, 20], [118, 16], [8, 22]]) {
+            nearSnow.appendChild(createSvgElement("circle", { cx, cy, r: "1.6", fill: "#FFFFFF", opacity: "0.95" }));
+        }
+        svg.appendChild(farSnow);
+        svg.appendChild(midSnow);
+        svg.appendChild(nearSnow);
+
+        return svg;
+    }
+
     function buildBotResponsePresentation(decrypted, fallbackIntent = "general") {
         const isGrounded = Boolean(decrypted?.grounded);
         const isFromCache = Boolean(decrypted?.fromCache);
@@ -2172,12 +2344,65 @@
                 ? "routing"
                 : mode === "retrying"
                 ? "retrying"
+                : mode === "cooldown"
+                ? "cooldown"
                 : mode === "rethink"
                 ? "rethink"
                 : "local";
         const modeChanged = row._currentMode !== normalizedMode;
         row._currentMode = normalizedMode;
         row._currentFallback = Boolean(isFallback);
+
+        if (row._progressWrapEl) {
+            row._progressWrapEl.hidden = normalizedMode !== "cooldown";
+        }
+
+        if (normalizedMode === "cooldown") {
+            row._bubbleEl.className = "thinking-bubble thinking-bubble--cooldown";
+            if (modeChanged) {
+                row._stageEl.className = "santa-cooldown-stage";
+                row._stageEl.replaceChildren(buildSantaMinuteWaitSvg());
+            }
+            if (options.lastChanceNow) {
+                row._titleEl.textContent = "ラストチャンスの思考を実行しています...";
+                row._subTextEl.textContent = "1分間の上限リセットを待ち、北極サーバーへ最終送信中です";
+                if (row._progressStatusEl) {
+                    row._progressStatusEl.textContent = "回復待機完了 • 最終リクエスト送信中";
+                }
+                if (row._countdownPillEl) {
+                    row._countdownPillEl.textContent = "最終思考中";
+                }
+                if (row._progressFillEl) {
+                    row._progressFillEl.style.width = "100%";
+                }
+                return;
+            }
+            const secs = Math.max(1, Math.ceil(Number(options.secondsLeft || 60)));
+            const elapsedPct = Math.min(100, Math.max(2, Math.round(((60 - secs) / 60) * 100)));
+            if (secs > 45) {
+                row._titleEl.textContent = "1分間の利用上限リセットを待っています...";
+                row._subTextEl.textContent = "北極の夜空をソリで静かに旋回中（完了後にラストチャンスの思考を開始）";
+            } else if (secs > 30) {
+                row._titleEl.textContent = "暖炉の小屋でトナカイたちが休息しながら回復待ち...";
+                row._subTextEl.textContent = "1分間の上限リセットに合わせてもう一度考え直す準備をしています";
+            } else if (secs > 15) {
+                row._titleEl.textContent = "プレゼント袋と手紙を整理して待機中です...";
+                row._subTextEl.textContent = "半分を過ぎました。待機後に自動でラストチャンスの思考を実行します";
+            } else {
+                row._titleEl.textContent = "まもなくラストチャンスの思考が始まります...";
+                row._subTextEl.textContent = "雪夜の準備が整いました。あと少しで自動的に最終思考を行います";
+            }
+            if (row._progressStatusEl) {
+                row._progressStatusEl.textContent = "1分間リセット待機（自動ラストチャンス実行）";
+            }
+            if (row._countdownPillEl) {
+                row._countdownPillEl.textContent = `あと ${secs} 秒`;
+            }
+            if (row._progressFillEl) {
+                row._progressFillEl.style.width = `${elapsedPct}%`;
+            }
+            return;
+        }
 
         if (normalizedMode === "rethink") {
             row._bubbleEl.className = "thinking-bubble thinking-bubble--rethink";
@@ -2299,8 +2524,31 @@
         sub.appendChild(subText);
         sub.appendChild(dots);
 
+        const progressWrap = document.createElement("div");
+        progressWrap.className = "cooldown-progress-wrap";
+        progressWrap.hidden = true;
+
+        const progressMeta = document.createElement("div");
+        progressMeta.className = "cooldown-progress-meta";
+
+        const progressStatus = document.createElement("span");
+        const countdownPill = document.createElement("span");
+        countdownPill.className = "cooldown-countdown-pill";
+        progressMeta.appendChild(progressStatus);
+        progressMeta.appendChild(countdownPill);
+
+        const progressTrack = document.createElement("div");
+        progressTrack.className = "cooldown-progress-track";
+        const progressFill = document.createElement("div");
+        progressFill.className = "cooldown-progress-fill";
+        progressTrack.appendChild(progressFill);
+
+        progressWrap.appendChild(progressMeta);
+        progressWrap.appendChild(progressTrack);
+
         copy.appendChild(title);
         copy.appendChild(sub);
+        copy.appendChild(progressWrap);
 
         bubble.appendChild(stage);
         bubble.appendChild(copy);
@@ -2310,6 +2558,10 @@
         row._stageEl = stage;
         row._titleEl = title;
         row._subTextEl = subText;
+        row._progressWrapEl = progressWrap;
+        row._progressStatusEl = progressStatus;
+        row._countdownPillEl = countdownPill;
+        row._progressFillEl = progressFill;
         row._currentMode = "";
 
         setThinkingPhase(row, initialMode, false, intent, options);
@@ -2930,7 +3182,7 @@
             if (response.status === 429) {
                 const quotaErr = new Error("RATE_LIMITED");
                 quotaErr.code = "RATE_LIMITED";
-                quotaErr.retryable = false;
+                quotaErr.retryable = true;
                 throw quotaErr;
             }
             if (response.status === 400 || response.status === 403) {
@@ -2995,13 +3247,13 @@
                 if (finalResult?.status === 429) {
                     const rateErr = new Error("RATE_LIMITED");
                     rateErr.code = "RATE_LIMITED";
-                    rateErr.retryable = false;
+                    rateErr.retryable = true;
                     throw rateErr;
                 }
                 if (finalResult?.ok === false && finalResult.status >= 500) {
                     const upErr = new Error("UPSTREAM_UNAVAILABLE");
                     upErr.code = "UPSTREAM_UNAVAILABLE";
-                    upErr.retryable = false;
+                    upErr.retryable = true;
                     throw upErr;
                 }
                 const badPayloadErr = new Error("INVALID_ENCRYPTED_RESPONSE");
@@ -3145,6 +3397,25 @@
                 searchEnabled: searchEnabledForSend,
             });
 
+            const runCountdownWait = async (durationMs, onTick, wakeOnline) => {
+                const deadline = Date.now() + durationMs;
+                const triggerTick = () => {
+                    const secondsLeft = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+                    onTick(secondsLeft);
+                };
+                triggerTick();
+                const timerId = setInterval(triggerTick, 250);
+                try {
+                    if (wakeOnline) {
+                        await waitWithOnlineWake(durationMs);
+                    } else {
+                        await waitMs(durationMs);
+                    }
+                } finally {
+                    clearInterval(timerId);
+                }
+            };
+
             let resultBundle = null;
             try {
                 if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -3158,41 +3429,48 @@
                     throw firstErr;
                 }
 
-                // 1分間のAPI制限を防ぐため、初回エラー時は5秒間待機してから1回だけ再試行
+                // 1段階目: 初回エラー時は5秒間待機してから1回自動リトライ
                 const startedOffline = typeof navigator !== "undefined" && navigator.onLine === false;
-                const retryDeadline = Date.now() + RETRY_WINDOW_MS;
                 activeMode = "retrying";
                 phaseStartedAt = performance.now();
-
-                const refreshRetryCountdown = () => {
-                    const secondsLeft = Math.max(1, Math.ceil((retryDeadline - Date.now()) / 1000));
-                    setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, {
-                        secondsLeft,
-                        isOffline: startedOffline,
-                    });
-                };
-                refreshRetryCountdown();
+                await runCountdownWait(
+                    RETRY_WINDOW_MS,
+                    (secondsLeft) =>
+                        setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, {
+                            secondsLeft,
+                            isOffline: startedOffline,
+                        }),
+                    startedOffline
+                );
                 thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
-
-                const countdownInterval = setInterval(refreshRetryCountdown, 250);
-                try {
-                    if (startedOffline) {
-                        await waitWithOnlineWake(RETRY_WINDOW_MS);
-                    } else {
-                        await waitMs(RETRY_WINDOW_MS);
-                    }
-                } finally {
-                    clearInterval(countdownInterval);
-                }
-
                 setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, { retryingNow: true });
-                resultBundle = await runSingleChatAttempt(encryptedPayload, CONNECT_TIMEOUT_MS, false);
+
+                try {
+                    resultBundle = await runSingleChatAttempt(encryptedPayload, CONNECT_TIMEOUT_MS, false);
+                } catch (secondErr) {
+                    if (!secondErr?.retryable) {
+                        throw secondErr;
+                    }
+
+                    // 2段階目: 1分間の利用上限（RPM等）回復を待ってから自動でラストチャンスの思考を実行
+                    activeMode = "cooldown";
+                    phaseStartedAt = performance.now();
+                    await runCountdownWait(
+                        COOLDOWN_LAST_CHANCE_MS,
+                        (secondsLeft) =>
+                            setThinkingPhase(thinkingRow, "cooldown", false, judgment.intent, { secondsLeft }),
+                        false
+                    );
+                    thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
+                    setThinkingPhase(thinkingRow, "cooldown", false, judgment.intent, { lastChanceNow: true });
+                    resultBundle = await runSingleChatAttempt(encryptedPayload, CONNECT_TIMEOUT_MS, false);
+                }
             }
 
             const { decrypted, replyText } = resultBundle;
 
             const settleRemaining = 850 - (performance.now() - phaseStartedAt);
-            if (settleRemaining > 0 && activeMode !== "retrying") {
+            if (settleRemaining > 0 && activeMode !== "retrying" && activeMode !== "cooldown") {
                 await waitMs(settleRemaining);
             }
 
@@ -3237,13 +3515,13 @@
                 badgeIcon: "fallback-sleigh",
                 searchFooterText: isRateLimited
                     ? searchEnabledForSend
-                        ? "ネット検索・API上限：上限のため予備回線（検索OFFスイッチで消費節約も可能）で応答"
-                        : "API上限：ただいま混雑・上限のため予備回線（AI検索なし）で応答"
+                        ? "ネット検索・API上限：5秒後＆1分待機後の最終再試行でも回復待ちのため予備回線で応答"
+                        : "API上限：5秒後＆1分待機後の最終再試行でも混雑・上限中のため予備回線で応答"
                     : isUpstreamBusy
-                    ? "ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
+                    ? "ネット検索：未実施（1分待機後のラストチャンスでもAIサーバー混雑のため予備回線で応答）"
                     : isOfflineNow
-                    ? "ネット検索：未実施（5秒待機後の1回再試行でもオフラインのため予備回線で応答）"
-                    : "ネット検索：未実施（5秒待機後の1回再試行でもAPIエラーのため予備回線で応答）",
+                    ? "ネット検索：未実施（オフライン継続のため予備回線で応答）"
+                    : "ネット検索：未実施（5秒後＆1分待機後の再試行でもAPIエラーのため予備回線で応答）",
                 searchFooterIcon: isRateLimited ? "search-pause" : isUpstreamBusy ? "lantern" : "antenna",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
