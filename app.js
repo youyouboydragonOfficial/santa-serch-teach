@@ -697,9 +697,16 @@
         const thoughtRegex =
             /信じ|思[いうえ]|感じ|好き|大好き|尊敬|すご[いく]|応援|素敵|優し[いく]|夢|希望|心|気持|サンタ観|印象|思い出|子供|子ども|昔|大人に|友達に|いない|ウソ|嘘|本当[はに]?|大変|心配|寂し|悲し|嬉し|楽し|ありがた|感謝|伝えたい|手紙|ずっと|これからも|僕にとって|私にとって|俺にとって|自分にとって|サンタは|サンタって|サンタさんって|believe|think|feel|love|miss|wonder|hope|real|true|kind|memory|childhood|heart|letter|grateful/i;
 
+        const isFactualQuestionCue =
+            /(?:何時|いつ|どこ|どうやっ|どう[すし]て|なぜ|誰|どれ|いくら|値段|価格|何歳|何人|何頭|いくつ|名前|意味|違い|比較|歴史|起源|理由|方法|仕組み|用意でき|見[えみ]る|見込[めま]れ|届[くき]|もらえ|来[るま]|飛べ|入[るれ]|住んで|本当|実際|教えて|知りた|what|how|why|when|where|who|which|can\s+i|is\s+santa)/i;
+
         const softOpinionRegex = /(?:かな|よね|だなぁ|だな|と思う|気がする|なんです|なんだ|だよ|ですね)[！!。？?\s]*$/i;
 
-        if (!hasTrackingOrPriceCue && (thoughtRegex.test(normalized) || (/サンタ|クリスマス|プレゼント|エルフ|トナカイ|santa|christmas/i.test(normalized) && softOpinionRegex.test(normalized)))) {
+        const isOpinionOrEmotionOnly =
+            (thoughtRegex.test(normalized) && !/本当|実際/.test(normalized)) ||
+            (softOpinionRegex.test(normalized) && !isFactualQuestionCue.test(normalized));
+
+        if (!hasTrackingOrPriceCue && /サンタ|クリスマス|プレゼント|エルフ|トナカイ|santa|christmas/i.test(normalized) && isOpinionOrEmotionOnly) {
             let emotionTone = "サンタクロースについての個人的な想い・考察";
             if (/いない|ウソ|嘘|友達|大人|大変|疲|心配|寂し|悲し|不安|無理|疑|real|tired|sad|worry|hard/i.test(normalized)) {
                 emotionTone = "揺れる気持ち・心配や純粋な問いかけ";
@@ -1838,7 +1845,7 @@
                 }
             };
 
-            const isSearchOriginated = meta.isGrounded || (meta.fromCache && meta.cacheSource !== "ai");
+            const isSearchOriginated = meta.isGrounded || ((meta.fromCache || meta.cacheAssisted) && meta.cacheSource !== "ai");
             const showRethinkBtn = !isSearchOriginated;
             const showSearchRefreshBtn = isSearchOriginated || Boolean(meta.cacheEligible);
 
@@ -2035,13 +2042,18 @@
                 row._stageEl.replaceChildren(buildPolarRelaySvg());
             }
             if (options.retryingNow) {
-                row._titleEl.textContent = "再接続を1回試みています...";
-                row._subTextEl.textContent = "北極ゲートへ通信を再送信しています";
+                row._titleEl.textContent = "1回だけ自動で再試行しています...";
+                row._subTextEl.textContent = "5秒待機後のリクエストをAIサーバーへ再送信中です";
                 return;
             }
             const secs = Math.max(1, Math.ceil(Number(options.secondsLeft || 5)));
-            row._titleEl.textContent = "通信が混み合っているか、電波が不安定です";
-            row._subTextEl.textContent = `Wi-Fi等への接続もご確認ください（あと ${secs} 秒後に1回だけ再試行します）`;
+            if (options.isOffline) {
+                row._titleEl.textContent = "現在オフライン状態です";
+                row._subTextEl.textContent = `接続復帰をお待ちください（あと ${secs} 秒後に1回だけ自動で再試行します）`;
+            } else {
+                row._titleEl.textContent = "AIサーバー側が一時的に応答できないか混雑しています";
+                row._subTextEl.textContent = `APIエラー発生のため、あと ${secs} 秒待機して1回だけ自動で再試行します`;
+            }
             return;
         }
 
@@ -2053,7 +2065,7 @@
             }
             row._titleEl.textContent = "質問内容から検索が必要か自動識別中です...";
             row._subTextEl.textContent = options.slowNotice
-                ? "応答に時間がかかっています（Wi-Fi環境もご確認ください）"
+                ? "判定に少し時間がかかっています（AIサーバー応答待ち）"
                 : "検索枠を節約するため内容を解析しています";
             return;
         }
@@ -2068,7 +2080,7 @@
                 ? "サンタさんがクリスマスレーダーで最新情報を再探索中です..."
                 : "サンタさんがネットの最新情報を探索中です...";
             row._subTextEl.textContent = options.slowNotice
-                ? "検索に少し時間がかかっています（Wi-Fi環境もご確認ください）"
+                ? "検索と整理に少し時間がかかっています（このままお待ちください）"
                 : options.isRefreshAction
                 ? "星明かりの北極地球儀で最新情報をスキャン中"
                 : "世界の相場・最新ニュースをライブ検索中";
@@ -2086,7 +2098,7 @@
             row._subTextEl.textContent = "北極の知恵と記憶をたどってお返事を作成中";
         } else if (options.slowNotice) {
             row._titleEl.textContent = "北極からのお返事を作成しています...";
-            row._subTextEl.textContent = "少し通信が混み合っています（Wi-Fi環境もご確認ください）";
+            row._subTextEl.textContent = "AIサーバーで応答を作成しています（混雑中のため少し時間がかかっています）";
         } else if (intent === "greeting") {
             row._titleEl.textContent = "サンタさんが笑顔でお返事を準備中です...";
             row._subTextEl.textContent = "北極の書斎から温かいご挨拶をお届けします";
@@ -2614,7 +2626,7 @@
                 if (err && typeof err === "object" && err.retryable === false) {
                     throw err;
                 }
-                const netErr = new Error("通信が不安定です。Wi-Fi等の接続をご確認ください。");
+                const netErr = new Error("AIゲートウェイからの応答が一時的にタイムアウトまたは混雑により失敗しました。");
                 netErr.retryable = true;
                 throw netErr;
             } finally {
@@ -2641,7 +2653,9 @@
                 const updateUnlockRetryUi = () => {
                     const secs = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
                     if (labelEl) labelEl.textContent = `5秒後リトライ (${secs}s)...`;
-                    authError.textContent = `通信が混み合っているか電波が不安定です。Wi-Fi等をご確認のうえお待ちください（あと ${secs} 秒後に1回だけ再試行します）...`;
+                    authError.textContent = startedOffline
+                        ? `現在オフライン状態です。接続復帰をお待ちください（あと ${secs} 秒後に1回だけ自動で再試行します）...`
+                        : `AIサーバー側が一時的に混み合っています（${secs} 秒待機したあと1回だけ自動で再試行します）...`;
                     authError.hidden = false;
                 };
                 updateUnlockRetryUi();
@@ -2657,7 +2671,7 @@
                 }
 
                 if (labelEl) labelEl.textContent = "1回再試行中...";
-                authError.textContent = "北極ゲートへ再接続を試みています...";
+                authError.textContent = "5秒待機後の再接続を1回だけ試行しています...";
                 try {
                     data = await unlockOnce(CONNECT_TIMEOUT_MS);
                     authError.hidden = true;
@@ -2665,7 +2679,7 @@
                     if (!retryErr?.retryable) {
                         throw retryErr;
                     }
-                    throw new Error("通信に接続できませんでした。Wi-Fiや電波状況をご確認のうえ再度お試しください。");
+                    throw new Error("5秒後の再試行でもAIゲートウェイに接続できませんでした。少し時間をおいて再度お試しください。");
                 }
             }
 
@@ -2969,7 +2983,10 @@
 
                 const refreshRetryCountdown = () => {
                     const secondsLeft = Math.max(1, Math.ceil((retryDeadline - Date.now()) / 1000));
-                    setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, { secondsLeft });
+                    setThinkingPhase(thinkingRow, "retrying", false, judgment.intent, {
+                        secondsLeft,
+                        isOffline: startedOffline,
+                    });
                 };
                 refreshRetryCountdown();
                 thinkingRow.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -3000,6 +3017,8 @@
 
             const isGrounded = Boolean(decrypted.grounded);
             const isFromCache = Boolean(decrypted.fromCache);
+            const isCacheAssisted = Boolean(decrypted.cacheAssisted);
+            const isKnowledgeAssisted = Boolean(decrypted.knowledgeAssisted);
             const cacheSource = String(decrypted.cacheSource || (isGrounded ? "grounded" : "ai"));
             const cacheEligible = Boolean(decrypted.cacheEligible);
             const searchAttempted = Boolean(decrypted.searchAttempted);
@@ -3010,6 +3029,12 @@
             if (isFromCache) {
                 badge = cacheSource === "ai" ? "過去のAI回答キャッシュ" : "過去の検索キャッシュ";
                 badgeIcon = "vault-cache";
+            } else if (isCacheAssisted) {
+                badge = "保存知識＋AIで回答";
+                badgeIcon = "vault-cache";
+            } else if (isKnowledgeAssisted) {
+                badge = "北極知識パーツ＋AIで回答";
+                badgeIcon = "book";
             } else if (isGrounded) {
                 badge = "ネット検索で回答";
                 badgeIcon = "globe-search";
@@ -3031,6 +3056,17 @@
                         : "ネット検索：保存済みキャッシュから回答（API未消費）";
                 searchFooterIcon = "vault-cache";
                 searchFooterClass = "msg-search-footer--used";
+            } else if (isCacheAssisted) {
+                searchFooterText =
+                    cacheSource === "ai"
+                        ? "保存済み知識データをもとにAIが会話に合わせて構成（検索API未消費）"
+                        : "保存済みWeb検索知識をもとにAIが会話に合わせて再構成（再検索なし）";
+                searchFooterIcon = "vault-cache";
+                searchFooterClass = "msg-search-footer--used";
+            } else if (isKnowledgeAssisted) {
+                searchFooterText = "北極知識パーツをもとにAIが整合確認して回答（検索API未消費）";
+                searchFooterIcon = "book";
+                searchFooterClass = "msg-search-footer--local";
             } else if (isGrounded) {
                 searchFooterText = "ネット検索：実施しました（最新情報をもとに回答）";
                 searchFooterIcon = "globe-search";
@@ -3058,10 +3094,11 @@
                 badgeIcon,
                 isGrounded,
                 fromCache: isFromCache,
+                cacheAssisted: isCacheAssisted,
                 cacheSource,
                 cacheEligible,
-                isEmpathy: !isGrounded && !isFromCache && resolvedIntent === "santa_thoughts",
-                isLocal: !isGrounded && !isFromCache && resolvedIntent !== "santa_thoughts",
+                isEmpathy: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent === "santa_thoughts",
+                isLocal: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent !== "santa_thoughts",
                 searchQueries: Array.isArray(decrypted.searchQueries) ? decrypted.searchQueries : [],
                 searchFooterText,
                 searchFooterIcon,
@@ -3084,6 +3121,7 @@
             const fallbackReply = buildElfFallbackReply(rawText, judgment);
             const isRateLimited = err?.code === "RATE_LIMITED";
             const isUpstreamBusy = err?.code === "UPSTREAM_UNAVAILABLE";
+            const isOfflineNow = typeof navigator !== "undefined" && navigator.onLine === false;
             appendMessageBubble(fallbackReply, "bot", {
                 badge: "エルフ予備回線",
                 badgeIcon: "fallback-sleigh",
@@ -3093,7 +3131,9 @@
                         : "API上限：ただいま混雑・上限のため予備回線（AI検索なし）で応答"
                     : isUpstreamBusy
                     ? "ネット検索：未実施（現在AIサーバーが大変混み合っているため予備回線で応答）"
-                    : "ネット検索：未実施（5秒後の再試行でも接続不可・オフライン代替応答）",
+                    : isOfflineNow
+                    ? "ネット検索：未実施（5秒待機後の1回再試行でもオフラインのため予備回線で応答）"
+                    : "ネット検索：未実施（5秒待機後の1回再試行でもAPIエラーのため予備回線で応答）",
                 searchFooterIcon: isRateLimited ? "search-pause" : isUpstreamBusy ? "lantern" : "antenna",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
                 isFallback: true,
