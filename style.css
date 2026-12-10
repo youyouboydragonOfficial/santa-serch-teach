@@ -1163,6 +1163,11 @@ body {
     margin-top: 8px;
 }
 
+.msg-sources-wrap[hidden],
+.msg-sources-panel[hidden] {
+    display: none;
+}
+
 .msg-sources-toggle-btn {
     appearance: none;
     display: inline-flex;
