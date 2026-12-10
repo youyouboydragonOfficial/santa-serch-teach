@@ -699,7 +699,7 @@
             /信じ|思[いうえ]|感じ|好き|大好き|尊敬|すご[いく]|応援|素敵|優し[いく]|夢|希望|心|気持|サンタ観|印象|思い出|子供|子ども|昔|大人に|友達に|いない|ウソ|嘘|本当[はに]?|大変|心配|寂し|悲し|嬉し|楽し|ありがた|感謝|伝えたい|手紙|ずっと|これからも|僕にとって|私にとって|俺にとって|自分にとって|サンタは|サンタって|サンタさんって|believe|think|feel|love|miss|wonder|hope|real|true|kind|memory|childhood|heart|letter|grateful/i;
 
         const isFactualQuestionCue =
-            /(?:何時|いつ|どこ|どうやっ|どう[すし]て|なぜ|誰|どれ|いくら|値段|価格|何歳|何人|何頭|いくつ|名前|意味|違い|比較|歴史|起源|理由|方法|仕組み|用意でき|見[えみ]る|見込[めま]れ|届[くき]|もらえ|来[るま]|飛べ|入[るれ]|住んで|本当|実際|教えて|知りた|what|how|why|when|where|who|which|can\s+i|is\s+santa)/i;
+            /(?:何時|いつ|何日|何一|何にち|あと何|カウントダウン|曜日|日付|今日の日付|今日は?(?:何|なん)|天気|気温|降水|予報|トラッカー|追いかけよう|tracker|どこ|どうやっ|どう[すし]て|なぜ|誰|どれ|いくら|値段|価格|何歳|何人|何頭|いくつ|名前|意味|違い|比較|歴史|起源|理由|方法|仕組み|用意でき|見[えみ]る|見込[めま]れ|届[くき]|もらえ|来[るま]|飛べ|入[るれ]|住んで|本当|実際|教えて|知りた|what|how|why|when|where|who|which|can\s+i|is\s+santa)/i;
 
         const softOpinionRegex = /(?:かな|よね|だなぁ|だな|と思う|気がする|なんです|なんだ|だよ|ですね)[！!。？?\s]*$/i;
 
@@ -1011,6 +1011,11 @@
                 svg.appendChild(createSvgElement("path", { d: "M12 11v9M8.5 20h7" }));
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "10", r: "1.4", fill: "currentColor" }));
                 svg.appendChild(createSvgElement("path", { d: "M7.8 6.5a6 6 0 0 1 8.4 0M5.2 4a9.5 9.5 0 0 1 13.6 0" }));
+                break;
+            case "weather-cloud":
+                svg.appendChild(createSvgElement("circle", { cx: "8.2", cy: "9.2", r: "2.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M8.2 4.5v1.1M4.5 9.2H3.4M5.6 6.6l-.8-.8M10.8 6.6l.8-.8" }));
+                svg.appendChild(createSvgElement("path", { d: "M8.5 18.5h8.2a3.3 3.3 0 0 0 .4-6.6 4.7 4.7 0 0 0-9-1.1 3.6 3.6 0 0 0 .4 7.7Z" }));
                 break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
@@ -1726,6 +1731,8 @@
         const isFromCache = Boolean(decrypted?.fromCache);
         const isCacheAssisted = Boolean(decrypted?.cacheAssisted);
         const isKnowledgeAssisted = Boolean(decrypted?.knowledgeAssisted);
+        const isWeatherAssisted = Boolean(decrypted?.weatherAssisted);
+        const isDateTimeAssisted = Boolean(decrypted?.dateTimeAssisted);
         const cacheSource = String(decrypted?.cacheSource || (isGrounded ? "grounded" : "ai"));
         const cacheEligible = Boolean(decrypted?.cacheEligible);
         const searchAttempted = Boolean(decrypted?.searchAttempted);
@@ -1740,6 +1747,9 @@
         } else if (isCacheAssisted) {
             badge = "保存知識＋AIで回答";
             badgeIcon = "vault-cache";
+        } else if (isWeatherAssisted) {
+            badge = "天気予報＋AIで回答";
+            badgeIcon = "weather-cloud";
         } else if (isKnowledgeAssisted) {
             badge = "北極知識パーツ＋AIで回答";
             badgeIcon = "book";
@@ -1771,6 +1781,10 @@
                     : "保存済みWeb検索知識をもとにAIが会話に合わせて再構成（再検索なし）";
             searchFooterIcon = "vault-cache";
             searchFooterClass = "msg-search-footer--used";
+        } else if (isWeatherAssisted) {
+            searchFooterText = "Open-Meteo 無料天気データをもとに回答（検索API未消費）";
+            searchFooterIcon = "weather-cloud";
+            searchFooterClass = "msg-search-footer--local";
         } else if (isKnowledgeAssisted) {
             searchFooterText = "北極知識パーツをもとにAIが整合確認して回答（検索API未消費）";
             searchFooterIcon = "book";
@@ -1798,6 +1812,8 @@
             fromCache: isFromCache,
             cacheAssisted: isCacheAssisted,
             knowledgeAssisted: isKnowledgeAssisted,
+            weatherAssisted: isWeatherAssisted,
+            dateTimeAssisted: isDateTimeAssisted,
             cacheSource,
             cacheEligible,
             isEmpathy: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent === "santa_thoughts",
@@ -3327,11 +3343,11 @@
         const isSimpleToy =
             judgment.category === "一般的なおもちゃ" || judgment.category === "比較的安価なプレゼント";
         const hardLiveCue =
-            /価格|値段|いくら|相場|発売|在庫|最新|今年|現在|今どこ|ランキング|ニュース|天気|price|cost|latest|stock|release/i.test(
+            /価格|値段|いくら|相場|発売|在庫|最新|今年|現在|今どこ|ランキング|ニュース|price|cost|latest|stock|release/i.test(
                 rawText
             );
         const anyLiveCue =
-            /最新|今年|現在|いま|価格|値段|いくら|相場|発売|ランキング|人気|在庫|天気|ニュース|norad|フライト|レーダー|追跡|トラッカー|どこ|位置|場所|調べ|検索|price|cost|latest|current|today|where|track|flight|news|search/i.test(
+            /最新|今年|現在|いま|価格|値段|いくら|相場|発売|ランキング|人気|在庫|ニュース|norad|フライト|レーダー|追跡|トラッカー|どこ|位置|場所|調べ|検索|price|cost|latest|current|where|track|flight|news|search/i.test(
                 rawText
             );
         const explicitNoSearch = hasExplicitNoSearchDirective(rawText);
