@@ -26,6 +26,9 @@
     let isSending = false;
     let webSearchEnabled = true;
     let activeCacheBars = [];
+    let turnDomRows = new Map();
+    let deleteTurnButtons = [];
+    let nextTurnId = 1;
     let cachedClientLocation = null;
     let triggerChristmasSparkleBurst = null;
 
@@ -678,6 +681,14 @@
         };
     }
 
+    function getRecentThoughtTexts(maxTurnId = null) {
+        const filtered =
+            typeof maxTurnId === "number"
+                ? santaThoughtNotes.filter((item) => item.turnId <= maxTurnId)
+                : santaThoughtNotes;
+        return filtered.map((item) => item.text).filter(Boolean).slice(-4);
+    }
+
     function classifyUserDialogContext(rawText, giftJudgment) {
         const text = String(rawText || "").trim();
         const normalized = text.normalize("NFKC").toLowerCase();
@@ -687,7 +698,7 @@
             return {
                 intent: "gift",
                 emotionTone: giftWish ? "プレゼントへの期待・ワクワク感" : "プレゼントについての相談",
-                recentThoughts: santaThoughtNotes.slice(-4),
+                recentThoughts: getRecentThoughtTexts(),
             };
         }
 
@@ -721,7 +732,7 @@
             return {
                 intent: "santa_thoughts",
                 emotionTone,
-                recentThoughts: santaThoughtNotes.slice(-4),
+                recentThoughts: getRecentThoughtTexts(),
             };
         }
 
@@ -736,22 +747,22 @@
             return {
                 intent: "greeting",
                 emotionTone: "温かな挨拶・呼びかけ",
-                recentThoughts: santaThoughtNotes.slice(-4),
+                recentThoughts: getRecentThoughtTexts(),
             };
         }
 
         return {
             intent: "christmas_question",
             emotionTone: hasTrackingOrPriceCue ? "最新情報・追跡の質問" : "クリスマスの知識・質問",
-            recentThoughts: santaThoughtNotes.slice(-4),
+            recentThoughts: getRecentThoughtTexts(),
         };
     }
 
-    function recordUserThoughtInMemory(rawText, dialogMeta) {
+    function recordUserThoughtInMemory(rawText, dialogMeta, turnId = null) {
         if (!dialogMeta || dialogMeta.intent !== "santa_thoughts") return;
         const snippet = String(rawText || "").trim().replace(/\s+/g, " ").slice(0, 110);
-        if (!snippet || santaThoughtNotes.includes(snippet)) return;
-        santaThoughtNotes.push(snippet);
+        if (!snippet || santaThoughtNotes.some((item) => item.text === snippet)) return;
+        santaThoughtNotes.push({ text: snippet, turnId });
         if (santaThoughtNotes.length > 5) {
             santaThoughtNotes = santaThoughtNotes.slice(-5);
         }
@@ -1017,6 +1028,10 @@
                 svg.appendChild(createSvgElement("circle", { cx: "8.2", cy: "9.2", r: "2.5" }));
                 svg.appendChild(createSvgElement("path", { d: "M8.2 4.5v1.1M4.5 9.2H3.4M5.6 6.6l-.8-.8M10.8 6.6l.8-.8" }));
                 svg.appendChild(createSvgElement("path", { d: "M8.5 18.5h8.2a3.3 3.3 0 0 0 .4-6.6 4.7 4.7 0 0 0-9-1.1 3.6 3.6 0 0 0 .4 7.7Z" }));
+                break;
+            case "trash-erase":
+                svg.appendChild(createSvgElement("path", { d: "M4.5 7h15M9.5 4h5M7 7l1 12.5a1.5 1.5 0 0 0 1.5 1.4h5a1.5 1.5 0 0 0 1.5-1.4L17 7" }));
+                svg.appendChild(createSvgElement("path", { d: "M10.2 10.5v6M13.8 10.5v6" }));
                 break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
@@ -1920,6 +1935,32 @@
 
         row.appendChild(bubble);
 
+        if (typeof meta.turnId === "number") {
+            row.dataset.turnId = String(meta.turnId);
+            const list = turnDomRows.get(meta.turnId) || [];
+            list.push(row);
+            turnDomRows.set(meta.turnId, list);
+        }
+
+        if (sender === "user" && typeof meta.turnId === "number") {
+            const userActions = document.createElement("div");
+            userActions.className = "msg-user-actions";
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "msg-delete-btn";
+            deleteBtn.disabled = isSending;
+            deleteBtn.setAttribute("aria-label", "このやりとりを削除してAIに読ませない");
+            deleteBtn.setAttribute("title", "送信したメッセージと返答を履歴から削除し、次の会話でAIに読ませないようにします");
+            setIconLabel(deleteBtn, "trash-erase", "削除（AIに読ませない）", "ui-icon--sm");
+            deleteBtn.addEventListener("click", () => {
+                deleteConversationTurn(meta.turnId);
+            });
+            userActions.appendChild(deleteBtn);
+            row.appendChild(userActions);
+            deleteTurnButtons.push({ btn: deleteBtn, turnId: meta.turnId });
+        }
+
         if (sender === "bot" && meta.refreshContext) {
             const variants = [
                 {
@@ -1948,11 +1989,14 @@
                 if (!chosen) return;
                 activeVariantIndex = targetIndex;
                 body.textContent = chosen.text;
-                if (
-                    typeof meta.botHistoryIndex === "number" &&
-                    chatHistory[meta.botHistoryIndex]?.role === "model"
-                ) {
-                    chatHistory[meta.botHistoryIndex].parts[0].text = chosen.text;
+                const modelEntry =
+                    typeof meta.turnId === "number"
+                        ? chatHistory.find((entry) => entry._turnId === meta.turnId && entry.role === "model")
+                        : typeof meta.botHistoryIndex === "number" && chatHistory[meta.botHistoryIndex]?.role === "model"
+                        ? chatHistory[meta.botHistoryIndex]
+                        : null;
+                if (modelEntry) {
+                    modelEntry.parts[0].text = chosen.text;
                 }
                 if (tagEl && chosen.badge) {
                     tagEl.className = chosen.tagClass;
@@ -2084,9 +2128,25 @@
                 const animStartedAt = performance.now();
 
                 try {
+                    let activeHistoryForTurn = meta.refreshContext.history;
+                    let activeJudgmentForTurn = meta.refreshContext.judgment;
+                    if (typeof meta.turnId === "number") {
+                        const turnUserIdx = chatHistory.findIndex(
+                            (entry) => entry._turnId === meta.turnId && entry.role === "user"
+                        );
+                        if (turnUserIdx !== -1) {
+                            activeHistoryForTurn = buildRecentHistoryForApi(chatHistory.slice(0, turnUserIdx + 1));
+                        }
+                        if (activeJudgmentForTurn && typeof activeJudgmentForTurn === "object") {
+                            activeJudgmentForTurn = {
+                                ...activeJudgmentForTurn,
+                                recentThoughts: getRecentThoughtTexts(meta.turnId),
+                            };
+                        }
+                    }
                     const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
-                        history: meta.refreshContext.history,
-                        judgment: meta.refreshContext.judgment,
+                        history: activeHistoryForTurn,
+                        judgment: activeJudgmentForTurn,
                         ...(meta.refreshContext?.clientLocation
                             ? { clientLocation: meta.refreshContext.clientLocation }
                             : {}),
@@ -2347,6 +2407,7 @@
             if (cacheBar.children.length > 0) {
                 row.appendChild(cacheBar);
                 activeCacheBars.push({
+                    turnId: meta.turnId,
                     bar: cacheBar,
                     cacheNote,
                     buttons: actionButtons,
@@ -2620,6 +2681,38 @@
         );
     }
 
+    function deleteConversationTurn(turnId) {
+        if (isSending || typeof turnId !== "number") return;
+        const rowsToRemove = turnDomRows.get(turnId) || [];
+        for (const r of rowsToRemove) {
+            r.remove();
+        }
+        turnDomRows.delete(turnId);
+        chatHistory = chatHistory.filter((entry) => entry._turnId !== turnId);
+        santaThoughtNotes = santaThoughtNotes.filter((item) => item.turnId !== turnId);
+        deleteTurnButtons = deleteTurnButtons.filter((entry) => entry.turnId !== turnId);
+        activeCacheBars = activeCacheBars.filter((entry) => {
+            if (entry.turnId !== turnId) return true;
+            for (const btn of entry.buttons || []) {
+                btn.disabled = true;
+                btn.remove();
+            }
+            if (entry.bar) {
+                entry.bar.remove();
+            }
+            return false;
+        });
+        updateCounterAndButton();
+    }
+
+    function syncDeleteTurnButtons() {
+        for (const entry of deleteTurnButtons) {
+            if (entry.btn) {
+                entry.btn.disabled = isSending;
+            }
+        }
+    }
+
     function retirePreviousActionBars() {
         for (const entry of activeCacheBars) {
             for (const btn of entry.buttons || []) {
@@ -2697,6 +2790,7 @@
         if (chatRefs.searchToggleButton) {
             chatRefs.searchToggleButton.disabled = isSending;
         }
+        syncDeleteTurnButtons();
     }
 
     function buildRecentHistoryForApi(sourceHistory) {
@@ -2740,6 +2834,9 @@
         santaThoughtNotes = [];
         webSearchEnabled = true;
         activeCacheBars = [];
+        turnDomRows = new Map();
+        deleteTurnButtons = [];
+        nextTurnId = 1;
 
         const workspace = document.createElement("div");
         workspace.className = "chat-workspace";
@@ -2993,6 +3090,9 @@
         isSending = false;
         webSearchEnabled = true;
         activeCacheBars = [];
+        turnDomRows = new Map();
+        deleteTurnButtons = [];
+        nextTurnId = 1;
         cachedClientLocation = null;
         chatRefs = null;
         chatMount.replaceChildren();
@@ -3422,6 +3522,7 @@
             return;
         }
 
+        const turnId = nextTurnId++;
         isSending = true;
         retirePreviousActionBars();
         chatRefs.input.value = "";
@@ -3429,11 +3530,12 @@
         chatRefs.input.disabled = true;
         updateCounterAndButton();
 
-        appendMessageBubble(rawText, "user");
+        appendMessageBubble(rawText, "user", { turnId });
         if (triggerChristmasSparkleBurst) triggerChristmasSparkleBurst();
         chatHistory.push({
             role: "user",
             parts: [{ text: rawText }],
+            _turnId: turnId,
         });
 
         const recentHistory = buildRecentHistoryForApi(chatHistory);
@@ -3445,7 +3547,7 @@
             emotionTone: dialogContext.emotionTone,
             recentThoughts: dialogContext.recentThoughts,
         };
-        recordUserThoughtInMemory(rawText, dialogContext);
+        recordUserThoughtInMemory(rawText, dialogContext, turnId);
 
         const isSimpleToy =
             judgment.category === "一般的なおもちゃ" || judgment.category === "比較的安価なプレゼント";
@@ -3609,14 +3711,17 @@
             chatHistory.push({
                 role: "model",
                 parts: [{ text: replyText }],
+                _turnId: turnId,
             });
             const botHistoryIndex = chatHistory.length - 1;
 
             appendMessageBubble(replyText, "bot", {
                 ...pres,
+                turnId,
                 isFallback: false,
                 botHistoryIndex,
                 refreshContext: {
+                    turnId,
                     history: recentHistory,
                     judgment,
                     ...(clientLocation ? { clientLocation } : {}),
@@ -3637,6 +3742,7 @@
             chatHistory.push({
                 role: "model",
                 parts: [{ text: fallbackReply }],
+                _turnId: turnId,
             });
             const botHistoryIndex = chatHistory.length - 1;
             appendMessageBubble(fallbackReply, "bot", {
@@ -3653,9 +3759,11 @@
                     : "ネット検索：未実施（5秒後＆1分待機後の再試行でもAPIエラーのため予備回線で応答）",
                 searchFooterIcon: isRateLimited ? "search-pause" : isUpstreamBusy ? "lantern" : "antenna",
                 searchFooterClass: isRateLimited || isUpstreamBusy ? "msg-search-footer--attempted" : "msg-search-footer--offline",
+                turnId,
                 isFallback: true,
                 botHistoryIndex,
                 refreshContext: {
+                    turnId,
                     history: recentHistory,
                     judgment,
                     ...(clientLocation ? { clientLocation } : {}),

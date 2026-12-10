@@ -853,7 +853,45 @@ body {
 }
 
 .msg-row--user {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+    gap: 6px;
+}
+
+.msg-user-actions {
+    display: flex;
     justify-content: flex-end;
+    max-width: min(84%, 600px);
+}
+
+.msg-delete-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 233, 184, 0.24);
+    background: rgba(15, 31, 64, 0.64);
+    color: rgba(248, 250, 252, 0.78);
+    font-family: inherit;
+    font-size: 0.71rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+
+.msg-delete-btn:hover:not(:disabled) {
+    background: rgba(190, 18, 60, 0.28);
+    border-color: rgba(251, 113, 133, 0.56);
+    color: #ffe4e6;
+    transform: translateY(-1px);
+}
+
+.msg-delete-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
 }
 
 .msg-row--bot {
@@ -1948,6 +1986,10 @@ body {
         max-width: 90%;
         padding: 12px 15px;
         font-size: 0.9rem;
+    }
+
+    .msg-user-actions {
+        max-width: 90%;
     }
 
     .msg-cache-bar {
