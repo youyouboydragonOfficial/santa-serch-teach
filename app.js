@@ -29,6 +29,7 @@
     let turnDomRows = new Map();
     let deleteTurnButtons = [];
     let editTurnButtons = [];
+    let pendingEditState = null;
     let nextTurnId = 1;
     let cachedClientLocation = null;
     let triggerChristmasSparkleBurst = null;
@@ -1048,6 +1049,9 @@
                 svg.appendChild(createSvgElement("path", { d: "M9.5 14.5l5-5" }));
                 svg.appendChild(createSvgElement("path", { d: "M10.8 7.5l1.6-1.6a3.5 3.5 0 1 1 5 5l-1.6 1.6" }));
                 svg.appendChild(createSvgElement("path", { d: "M13.2 16.5l-1.6 1.6a3.5 3.5 0 0 1-5-5l1.6-1.6" }));
+                break;
+            case "cancel-x":
+                svg.appendChild(createSvgElement("path", { d: "M6 6l12 12M18 6L6 18" }));
                 break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
@@ -2814,8 +2818,45 @@
         );
     }
 
+    function setTurnEditingHighlight(turnId, active) {
+        if (typeof turnId !== "number") return;
+        const rows = turnDomRows.get(turnId) || [];
+        for (const r of rows) {
+            r.classList.toggle("msg-row--editing", Boolean(active));
+        }
+    }
+
+    function clearPendingEditState({ restoreDraft = false } = {}) {
+        if (!pendingEditState) {
+            if (chatRefs?.editBanner) {
+                chatRefs.editBanner.hidden = true;
+            }
+            return;
+        }
+        const prev = pendingEditState;
+        setTurnEditingHighlight(prev.turnId, false);
+        pendingEditState = null;
+        if (chatRefs?.editBanner) {
+            chatRefs.editBanner.hidden = true;
+        }
+        if (restoreDraft && chatRefs?.input) {
+            chatRefs.input.value = String(prev.prevDraft || "").slice(0, MAX_INPUT_LENGTH);
+            autoResizeTextarea();
+            updateCounterAndButton();
+            chatRefs.input.focus();
+        }
+    }
+
+    function cancelEditMode() {
+        if (isSending || !pendingEditState) return;
+        clearPendingEditState({ restoreDraft: true });
+    }
+
     function deleteConversationTurn(turnId) {
         if (isSending || typeof turnId !== "number") return;
+        if (pendingEditState && pendingEditState.turnId === turnId) {
+            clearPendingEditState({ restoreDraft: false });
+        }
         const rowsToRemove = turnDomRows.get(turnId) || [];
         for (const r of rowsToRemove) {
             r.remove();
@@ -2841,10 +2882,25 @@
 
     function editAndRetryTurn(turnId, originalText) {
         if (isSending || typeof turnId !== "number" || !chatRefs) return;
-        deleteConversationTurn(turnId);
-        const restored = String(originalText || "").slice(0, MAX_INPUT_LENGTH);
-        chatRefs.input.value = restored;
+        const prevDraft = pendingEditState ? pendingEditState.prevDraft : chatRefs.input.value;
+        if (pendingEditState) {
+            setTurnEditingHighlight(pendingEditState.turnId, false);
+        }
+        const targetText = String(originalText || "");
+        pendingEditState = {
+            turnId,
+            originalText: targetText,
+            prevDraft,
+        };
+        setTurnEditingHighlight(turnId, true);
+        chatRefs.input.value = targetText.slice(0, MAX_INPUT_LENGTH);
         autoResizeTextarea();
+        if (chatRefs.editBanner && chatRefs.editBannerText) {
+            const snippet = targetText.trim().replace(/\s+/g, " ").slice(0, 22);
+            const suffix = targetText.trim().length > 22 ? "…" : "";
+            chatRefs.editBannerText.textContent = `編集中：「${snippet}${suffix}」（送信で差し替え）`;
+            chatRefs.editBanner.hidden = false;
+        }
         updateCounterAndButton();
         chatRefs.input.focus();
     }
@@ -2942,6 +2998,9 @@
         if (chatRefs.resetButton) {
             chatRefs.resetButton.disabled = isSending || chatHistory.length === 0;
         }
+        if (chatRefs.editCancelButton) {
+            chatRefs.editCancelButton.disabled = isSending;
+        }
         if (chatRefs.historyCounter) {
             const activeTurns = Math.floor(buildRecentHistoryForApi(chatHistory).length / 2);
             const maxTurns = Math.floor(MAX_HISTORY_MESSAGES / 2);
@@ -2994,6 +3053,7 @@
         turnDomRows = new Map();
         editTurnButtons = [];
         deleteTurnButtons = [];
+        pendingEditState = null;
         nextTurnId = 1;
 
         const workspace = document.createElement("div");
@@ -3118,6 +3178,7 @@
                 chip.textContent = q;
                 chip.addEventListener("click", () => {
                     if (isSending || !chatRefs) return;
+                    clearPendingEditState({ restoreDraft: false });
                     chatRefs.input.value = q.slice(0, MAX_INPUT_LENGTH);
                     autoResizeTextarea();
                     updateCounterAndButton();
@@ -3134,6 +3195,30 @@
         // コンポーザー
         const composer = document.createElement("div");
         composer.className = "chat-composer";
+
+        const editBanner = document.createElement("div");
+        editBanner.id = "composer-edit-banner";
+        editBanner.className = "composer-edit-banner";
+        editBanner.hidden = true;
+
+        const editBannerLabel = document.createElement("div");
+        editBannerLabel.className = "composer-edit-banner__info";
+        editBannerLabel.appendChild(buildUiIconSvg("edit-pencil", "ui-icon--sm"));
+        const editBannerText = document.createElement("span");
+        editBannerText.className = "composer-edit-banner__text";
+        editBannerText.textContent = "メッセージを編集中（送信で差し替え）";
+        editBannerLabel.appendChild(editBannerText);
+
+        const editCancelBtn = document.createElement("button");
+        editCancelBtn.type = "button";
+        editCancelBtn.id = "cancel-edit-button";
+        editCancelBtn.className = "composer-edit-cancel-btn";
+        editCancelBtn.setAttribute("aria-label", "編集をキャンセルして元の会話を残す");
+        setIconLabel(editCancelBtn, "cancel-x", "キャンセル", "ui-icon--sm");
+        editCancelBtn.addEventListener("click", cancelEditMode);
+
+        editBanner.appendChild(editBannerLabel);
+        editBanner.appendChild(editCancelBtn);
 
         const composerBox = document.createElement("div");
         composerBox.className = "composer-box";
@@ -3213,6 +3298,7 @@
         metaRow.appendChild(metaLeft);
         metaRow.appendChild(metaRight);
 
+        composer.appendChild(editBanner);
         composer.appendChild(composerBox);
         composer.appendChild(metaRow);
 
@@ -3229,6 +3315,9 @@
             counter,
             historyCounter,
             resetButton: resetBtn,
+            editBanner,
+            editBannerText,
+            editCancelButton: editCancelBtn,
             searchToggleButton: searchToggleBtn,
             searchToggleIconSlot,
             searchToggleLabel,
@@ -3236,6 +3325,7 @@
 
         resetBtn.addEventListener("click", () => {
             if (isSending || !chatRefs) return;
+            clearPendingEditState({ restoreDraft: false });
             chatHistory = [];
             santaThoughtNotes = [];
             activeCacheBars = [];
@@ -3262,6 +3352,11 @@
         });
 
         textarea.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && pendingEditState && !event.isComposing) {
+                event.preventDefault();
+                cancelEditMode();
+                return;
+            }
             if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
                 event.preventDefault();
                 if (!sendBtn.disabled) {
@@ -3293,6 +3388,7 @@
         turnDomRows = new Map();
         editTurnButtons = [];
         deleteTurnButtons = [];
+        pendingEditState = null;
         nextTurnId = 1;
         cachedClientLocation = null;
         chatRefs = null;
@@ -3721,6 +3817,12 @@
         if (rawText.length > MAX_INPUT_LENGTH) {
             updateCounterAndButton();
             return;
+        }
+
+        if (pendingEditState) {
+            const editTurnId = pendingEditState.turnId;
+            clearPendingEditState({ restoreDraft: false });
+            deleteConversationTurn(editTurnId);
         }
 
         const turnId = nextTurnId++;

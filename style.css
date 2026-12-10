@@ -1838,11 +1838,77 @@ body {
 /* =========================================================
    6. 入力コンポーザー & 残り文字数カウンター
    ========================================================= */
+.msg-row--editing .msg-bubble {
+    box-shadow:
+        0 0 0 2px rgba(125, 211, 252, 0.72),
+        0 12px 30px rgba(2, 6, 20, 0.34);
+}
+
 .chat-composer {
     flex-shrink: 0;
     padding: 14px 20px max(16px, env(safe-area-inset-bottom));
     background: rgba(6, 15, 36, 0.78);
     border-top: 1px solid rgba(232, 201, 135, 0.24);
+}
+
+.composer-edit-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+    padding: 6px 10px 6px 12px;
+    border-radius: 12px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(147, 197, 253, 0.36);
+    color: #e0f2fe;
+    font-size: 0.74rem;
+}
+
+.composer-edit-banner[hidden] {
+    display: none;
+}
+
+.composer-edit-banner__info {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.composer-edit-banner__text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.composer-edit-cancel-btn {
+    flex-shrink: 0;
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 164, 175, 0.44);
+    background: rgba(190, 18, 60, 0.2);
+    color: #ffe4e6;
+    font-family: inherit;
+    font-size: 0.71rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
+}
+
+.composer-edit-cancel-btn:hover:not(:disabled) {
+    background: rgba(190, 18, 60, 0.36);
+    border-color: rgba(253, 164, 175, 0.72);
+}
+
+.composer-edit-cancel-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .composer-box {
