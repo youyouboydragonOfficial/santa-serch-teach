@@ -26,6 +26,7 @@
     let isSending = false;
     let webSearchEnabled = true;
     let activeCacheBars = [];
+    let cachedClientLocation = null;
     let triggerChristmasSparkleBurst = null;
 
     // 認証ゲート要素
@@ -1732,6 +1733,8 @@
         const isCacheAssisted = Boolean(decrypted?.cacheAssisted);
         const isKnowledgeAssisted = Boolean(decrypted?.knowledgeAssisted);
         const isWeatherAssisted = Boolean(decrypted?.weatherAssisted);
+        const isWeatherCurrentLocation = Boolean(decrypted?.weatherFromCurrentLocation);
+        const weatherLocationSource = String(decrypted?.weatherLocationSource || "");
         const isDateTimeAssisted = Boolean(decrypted?.dateTimeAssisted);
         const cacheSource = String(decrypted?.cacheSource || (isGrounded ? "grounded" : "ai"));
         const cacheEligible = Boolean(decrypted?.cacheEligible);
@@ -1748,7 +1751,7 @@
             badge = "保存知識＋AIで回答";
             badgeIcon = "vault-cache";
         } else if (isWeatherAssisted) {
-            badge = "天気予報＋AIで回答";
+            badge = isWeatherCurrentLocation ? "現在地の天気＋AIで回答" : "天気予報＋AIで回答";
             badgeIcon = "weather-cloud";
         } else if (isKnowledgeAssisted) {
             badge = "北極知識パーツ＋AIで回答";
@@ -1782,7 +1785,11 @@
             searchFooterIcon = "vault-cache";
             searchFooterClass = "msg-search-footer--used";
         } else if (isWeatherAssisted) {
-            searchFooterText = "Open-Meteo 無料天気データをもとに回答（検索API未消費）";
+            searchFooterText = isWeatherCurrentLocation
+                ? weatherLocationSource === "browser_geolocation"
+                    ? "現在地（位置情報）＋ Open-Meteo 天気データで回答（検索API未消費）"
+                    : "Open-Meteo 現在地周辺天気データをもとに回答（検索API未消費）"
+                : "Open-Meteo 無料天気データをもとに回答（検索API未消費）";
             searchFooterIcon = "weather-cloud";
             searchFooterClass = "msg-search-footer--local";
         } else if (isKnowledgeAssisted) {
@@ -2080,6 +2087,9 @@
                     const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                         history: meta.refreshContext.history,
                         judgment: meta.refreshContext.judgment,
+                        ...(meta.refreshContext?.clientLocation
+                            ? { clientLocation: meta.refreshContext.clientLocation }
+                            : {}),
                         ...extraPayload,
                     });
                     const refreshed = await fetchWorkerChatStream(encryptedPayload, {
@@ -2983,6 +2993,7 @@
         isSending = false;
         webSearchEnabled = true;
         activeCacheBars = [];
+        cachedClientLocation = null;
         chatRefs = null;
         chatMount.replaceChildren();
         chatMount.hidden = true;
@@ -3305,6 +3316,102 @@
         }
     }
 
+    function isClientWeatherQueryText(text) {
+        const normalized = String(text || "").trim().normalize("NFKC");
+        if (!normalized) return false;
+        return /(?:天気|てんき|気象|予報|気温|最高気温|最低気温|降水|降水確率|風速|降雨|降雪|台風|寒波|猛暑|weather|forecast|temperature)|(?:今日|きょう|明日|あした|あさって|明後日|今週|週末|今夜|今|イブ|クリスマス|ここ|現在地|都|道|府|県|市|区|町|村).{0,10}(?:雨|雪|晴|曇|暑|寒)/i.test(
+            normalized
+        );
+    }
+
+    function hasExplicitClientJapanLocation(text) {
+        const normalized = String(text || "").trim().normalize("NFKC");
+        if (!normalized) return false;
+        if (/(?:現在地|ここ|このあたり|この辺|今いる|いまいる|my\s+location|current\s+location|here)/i.test(normalized)) {
+            return false;
+        }
+        const prefOrMajorRegex =
+            /(?:北海道|青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|東京|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|京都|大阪|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄|[一-龠ぁ-んァ-ヶー]{2,12}(?:市|区|町|村))/;
+        return prefOrMajorRegex.test(normalized);
+    }
+
+    function shouldCollectClientLocation(rawText, historyList = []) {
+        if (!isClientWeatherQueryText(rawText)) {
+            const normalized = String(rawText || "").trim().normalize("NFKC");
+            const isFollowUp =
+                /^(?:明日|あした|あさって|明後日|今夜|今週|週末|これから|来週).{0,6}(?:は|って|も)?[？?]?$/i.test(
+                    normalized
+                );
+            if (!isFollowUp || !Array.isArray(historyList) || historyList.length < 3) {
+                return false;
+            }
+            let prevWeatherWithoutLoc = false;
+            for (let i = historyList.length - 2; i >= 0; i -= 1) {
+                if (historyList[i]?.role === "user") {
+                    const prev = historyList[i]?.parts?.[0]?.text || "";
+                    prevWeatherWithoutLoc = isClientWeatherQueryText(prev) && !hasExplicitClientJapanLocation(prev);
+                    break;
+                }
+            }
+            if (!prevWeatherWithoutLoc) return false;
+        }
+        return !hasExplicitClientJapanLocation(rawText);
+    }
+
+    async function tryResolveClientLocation() {
+        const now = Date.now();
+        if (cachedClientLocation && now - cachedClientLocation.fetchedAt < 300_000) {
+            return {
+                lat: cachedClientLocation.lat,
+                lon: cachedClientLocation.lon,
+                source: "browser_geolocation",
+            };
+        }
+        if (
+            typeof navigator === "undefined" ||
+            !navigator.geolocation ||
+            typeof navigator.geolocation.getCurrentPosition !== "function"
+        ) {
+            return null;
+        }
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                resolve(val);
+            };
+            const fallbackTimer = setTimeout(() => finish(null), 5000);
+            try {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        clearTimeout(fallbackTimer);
+                        const lat = Number(pos?.coords?.latitude);
+                        const lon = Number(pos?.coords?.longitude);
+                        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+                            cachedClientLocation = { lat, lon, fetchedAt: Date.now() };
+                            finish({ lat, lon, source: "browser_geolocation" });
+                        } else {
+                            finish(null);
+                        }
+                    },
+                    () => {
+                        clearTimeout(fallbackTimer);
+                        finish(null);
+                    },
+                    {
+                        enableHighAccuracy: false,
+                        timeout: 4500,
+                        maximumAge: 180000,
+                    }
+                );
+            } catch {
+                clearTimeout(fallbackTimer);
+                finish(null);
+            }
+        });
+    }
+
     async function sendMessage() {
         if (!chatRefs || isSending || !authSession.token || !authSession.aesKey) return;
 
@@ -3406,11 +3513,16 @@
                     : null,
             });
 
+        let clientLocation = null;
         try {
+            clientLocation = shouldCollectClientLocation(rawText, recentHistory)
+                ? await tryResolveClientLocation()
+                : null;
             const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                 history: recentHistory,
                 judgment,
                 searchEnabled: searchEnabledForSend,
+                ...(clientLocation ? { clientLocation } : {}),
             });
 
             const runCountdownWait = async (durationMs, onTick, wakeOnline) => {
@@ -3507,6 +3619,7 @@
                 refreshContext: {
                     history: recentHistory,
                     judgment,
+                    ...(clientLocation ? { clientLocation } : {}),
                 },
             });
         } catch (err) {
@@ -3545,6 +3658,7 @@
                 refreshContext: {
                     history: recentHistory,
                     judgment,
+                    ...(clientLocation ? { clientLocation } : {}),
                 },
             });
         } finally {
