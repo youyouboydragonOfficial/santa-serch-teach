@@ -777,6 +777,14 @@ body {
     50% { opacity: 1; transform: scale(1.15); }
 }
 
+.chat-header__actions {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.reset-chat-button,
 .lock-button {
     flex-shrink: 0;
     padding: 8px 13px;
@@ -787,11 +795,23 @@ body {
     font-family: inherit;
     font-size: 0.76rem;
     font-weight: 600;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
+}
+
+.reset-chat-button:not(:disabled):hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(147, 197, 253, 0.48);
+    transform: translateY(-1px);
+}
+
+.reset-chat-button:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
 }
 
 .lock-button:hover {
@@ -800,6 +820,7 @@ body {
     transform: translateY(-1px);
 }
 
+.reset-chat-button svg,
 .lock-button svg {
     width: 14px;
     height: 14px;
@@ -865,6 +886,7 @@ body {
     max-width: min(84%, 600px);
 }
 
+.msg-edit-btn,
 .msg-delete-btn {
     appearance: none;
     display: inline-flex;
@@ -882,6 +904,13 @@ body {
     transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease;
 }
 
+.msg-edit-btn:hover:not(:disabled) {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(147, 197, 253, 0.56);
+    color: #e0f2fe;
+    transform: translateY(-1px);
+}
+
 .msg-delete-btn:hover:not(:disabled) {
     background: rgba(190, 18, 60, 0.28);
     border-color: rgba(251, 113, 133, 0.56);
@@ -889,6 +918,7 @@ body {
     transform: translateY(-1px);
 }
 
+.msg-edit-btn:disabled,
 .msg-delete-btn:disabled {
     opacity: 0.42;
     cursor: not-allowed;
@@ -1127,6 +1157,73 @@ body {
 .msg-search-footer--offline {
     color: #fda4af;
     border-top-color: rgba(251, 113, 133, 0.24);
+}
+
+.msg-sources-wrap {
+    margin-top: 8px;
+}
+
+.msg-sources-toggle-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(147, 197, 253, 0.34);
+    background: rgba(56, 189, 248, 0.1);
+    color: #bae6fd;
+    font-family: inherit;
+    font-size: 0.71rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.msg-sources-toggle-btn:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(147, 197, 253, 0.56);
+}
+
+.msg-sources-panel {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(7, 17, 38, 0.62);
+    border: 1px solid rgba(147, 197, 253, 0.24);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.msg-source-link {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    text-decoration: none;
+    color: #e0f2fe;
+    background: rgba(255, 255, 255, 0.03);
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.msg-source-link:hover {
+    background: rgba(56, 189, 248, 0.14);
+    color: #ffffff;
+}
+
+.msg-source-link__domain {
+    font-size: 0.67rem;
+    font-weight: 600;
+    color: #7dd3fc;
+}
+
+.msg-source-link__title {
+    font-size: 0.75rem;
+    line-height: 1.38;
+    color: rgba(241, 245, 249, 0.92);
+    word-break: break-word;
 }
 
 .msg-cache-bar {
@@ -1898,6 +1995,21 @@ body {
     background: #34d399;
 }
 
+.composer-meta__right {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.history-count-mini {
+    font-size: 0.67rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: rgba(226, 232, 240, 0.5);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
 .char-counter {
     font-variant-numeric: tabular-nums;
     font-weight: 600;
@@ -1972,9 +2084,14 @@ body {
         display: none;
     }
 
+    .chat-header__actions {
+        gap: 5px;
+    }
+
+    .reset-chat-button,
     .lock-button {
-        padding: 7px 10px;
-        font-size: 0.72rem;
+        padding: 7px 9px;
+        font-size: 0.71rem;
     }
 
     .chat-messages {

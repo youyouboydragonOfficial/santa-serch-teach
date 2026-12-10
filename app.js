@@ -28,6 +28,7 @@
     let activeCacheBars = [];
     let turnDomRows = new Map();
     let deleteTurnButtons = [];
+    let editTurnButtons = [];
     let nextTurnId = 1;
     let cachedClientLocation = null;
     let triggerChristmasSparkleBurst = null;
@@ -1033,6 +1034,21 @@
                 svg.appendChild(createSvgElement("path", { d: "M4.5 7h15M9.5 4h5M7 7l1 12.5a1.5 1.5 0 0 0 1.5 1.4h5a1.5 1.5 0 0 0 1.5-1.4L17 7" }));
                 svg.appendChild(createSvgElement("path", { d: "M10.2 10.5v6M13.8 10.5v6" }));
                 break;
+            case "edit-pencil":
+                svg.appendChild(createSvgElement("path", { d: "M4.5 19.5l3.6-.8L18.4 8.4a1.8 1.8 0 0 0 0-2.6l-.2-.2a1.8 1.8 0 0 0-2.6 0L5.3 15.9Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M13.8 7.4l2.8 2.8" }));
+                break;
+            case "reset-refresh":
+                svg.appendChild(createSvgElement("path", { d: "M4.5 12a7.5 7.5 0 0 1 13.2-4.8L19.5 9" }));
+                svg.appendChild(createSvgElement("path", { d: "M19.5 4.8V9h-4.2" }));
+                svg.appendChild(createSvgElement("path", { d: "M19.5 12a7.5 7.5 0 0 1-13.2 4.8L4.5 15" }));
+                svg.appendChild(createSvgElement("path", { d: "M4.5 19.2V15h4.2" }));
+                break;
+            case "link-source":
+                svg.appendChild(createSvgElement("path", { d: "M9.5 14.5l5-5" }));
+                svg.appendChild(createSvgElement("path", { d: "M10.8 7.5l1.6-1.6a3.5 3.5 0 1 1 5 5l-1.6 1.6" }));
+                svg.appendChild(createSvgElement("path", { d: "M13.2 16.5l-1.6 1.6a3.5 3.5 0 0 1-5-5l1.6-1.6" }));
+                break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
                 break;
@@ -1841,10 +1857,99 @@
             isEmpathy: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent === "santa_thoughts",
             isLocal: !isGrounded && !isFromCache && !isCacheAssisted && resolvedIntent !== "santa_thoughts",
             searchQueries: Array.isArray(decrypted?.searchQueries) ? decrypted.searchQueries : [],
+            searchSources: normalizeSearchSources(decrypted?.searchSources),
             searchFooterText,
             searchFooterIcon,
             searchFooterClass,
         };
+    }
+
+    function normalizeSearchSources(rawSources) {
+        if (!Array.isArray(rawSources)) return [];
+        const normalized = [];
+        const seen = new Set();
+        for (const item of rawSources) {
+            const rawUrl = typeof item?.url === "string" ? item.url.trim() : "";
+            if (!rawUrl) continue;
+            try {
+                const parsed = new URL(rawUrl);
+                if (parsed.protocol !== "https:" && parsed.protocol !== "http:") continue;
+                const cleanUrl = parsed.toString();
+                if (seen.has(cleanUrl)) continue;
+                seen.add(cleanUrl);
+                const domain = (
+                    typeof item?.domain === "string" && item.domain.trim()
+                        ? item.domain.trim()
+                        : parsed.hostname.replace(/^www\./i, "")
+                ).slice(0, 60);
+                const title = (
+                    typeof item?.title === "string" && item.title.trim()
+                        ? item.title.trim()
+                        : domain || cleanUrl
+                ).slice(0, 90);
+                normalized.push({ title, url: cleanUrl, domain });
+            } catch {
+                continue;
+            }
+            if (normalized.length >= 5) break;
+        }
+        return normalized;
+    }
+
+    function renderBubbleSourcesBlock(wrapEl, rawSources) {
+        if (!wrapEl) return;
+        const sources = normalizeSearchSources(rawSources);
+        wrapEl.replaceChildren();
+        if (sources.length === 0) {
+            wrapEl.hidden = true;
+            return;
+        }
+
+        wrapEl.hidden = false;
+        const toggleBtn = document.createElement("button");
+        toggleBtn.type = "button";
+        toggleBtn.className = "msg-sources-toggle-btn";
+        toggleBtn.setAttribute("aria-expanded", "false");
+        setIconLabel(toggleBtn, "link-source", `引用元を表示（${sources.length}件）`, "ui-icon--sm");
+
+        const panelEl = document.createElement("div");
+        panelEl.className = "msg-sources-panel";
+        panelEl.hidden = true;
+
+        for (const src of sources) {
+            const link = document.createElement("a");
+            link.className = "msg-source-link";
+            link.href = src.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+
+            const domainSpan = document.createElement("span");
+            domainSpan.className = "msg-source-link__domain";
+            domainSpan.textContent = src.domain;
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "msg-source-link__title";
+            titleSpan.textContent = src.title;
+
+            link.appendChild(domainSpan);
+            link.appendChild(titleSpan);
+            panelEl.appendChild(link);
+        }
+
+        toggleBtn.addEventListener("click", () => {
+            const nextOpen = panelEl.hidden;
+            panelEl.hidden = !nextOpen;
+            toggleBtn.setAttribute("aria-expanded", String(nextOpen));
+            setIconLabel(
+                toggleBtn,
+                "link-source",
+                nextOpen ? "引用元を閉じる" : `引用元を表示（${sources.length}件）`,
+                "ui-icon--sm"
+            );
+        });
+
+        wrapEl.appendChild(toggleBtn);
+        wrapEl.appendChild(panelEl);
     }
 
     function appendMessageBubble(text, sender, meta = {}) {
@@ -1859,6 +1964,7 @@
         let tagEl = null;
         let qBarEl = null;
         let footerEl = null;
+        let sourcesWrapEl = null;
         let versionSwitcherEl = null;
         let activeTagClass = "msg-tag";
 
@@ -1933,6 +2039,13 @@
             bubble.appendChild(footerEl);
         }
 
+        if (sender === "bot") {
+            sourcesWrapEl = document.createElement("div");
+            sourcesWrapEl.className = "msg-sources-wrap";
+            renderBubbleSourcesBlock(sourcesWrapEl, meta.searchSources);
+            bubble.appendChild(sourcesWrapEl);
+        }
+
         row.appendChild(bubble);
 
         if (typeof meta.turnId === "number") {
@@ -1946,6 +2059,17 @@
             const userActions = document.createElement("div");
             userActions.className = "msg-user-actions";
 
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "msg-edit-btn";
+            editBtn.disabled = isSending;
+            editBtn.setAttribute("aria-label", "この質問を編集してやり直す");
+            editBtn.setAttribute("title", "このやりとりを取り消し、質問文を入力欄に戻して編集・再送信します");
+            setIconLabel(editBtn, "edit-pencil", "編集してやり直す", "ui-icon--sm");
+            editBtn.addEventListener("click", () => {
+                editAndRetryTurn(meta.turnId, text);
+            });
+
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
             deleteBtn.className = "msg-delete-btn";
@@ -1956,8 +2080,10 @@
             deleteBtn.addEventListener("click", () => {
                 deleteConversationTurn(meta.turnId);
             });
+            userActions.appendChild(editBtn);
             userActions.appendChild(deleteBtn);
             row.appendChild(userActions);
+            editTurnButtons.push({ btn: editBtn, turnId: meta.turnId });
             deleteTurnButtons.push({ btn: deleteBtn, turnId: meta.turnId });
         }
 
@@ -1977,6 +2103,7 @@
                     badgeIcon: meta.badgeIcon || "",
                     tagClass: activeTagClass,
                     searchQueries: Array.isArray(meta.searchQueries) ? meta.searchQueries : [],
+                    searchSources: normalizeSearchSources(meta.searchSources),
                     searchFooterText: meta.searchFooterText || "",
                     searchFooterIcon: meta.searchFooterIcon || "",
                     searchFooterClass: meta.searchFooterClass || "msg-search-footer--local",
@@ -2019,6 +2146,9 @@
                 if (footerEl && chosen.searchFooterText) {
                     footerEl.className = `msg-search-footer ${chosen.searchFooterClass}`;
                     setIconLabel(footerEl, chosen.searchFooterIcon, chosen.searchFooterText, "ui-icon--sm");
+                }
+                if (sourcesWrapEl) {
+                    renderBubbleSourcesBlock(sourcesWrapEl, chosen.searchSources);
                 }
                 if (versionSwitcherEl) {
                     const tabButtons = [];
@@ -2246,6 +2376,7 @@
                                     ? "msg-tag msg-tag--empathy"
                                     : "msg-tag msg-tag--local",
                                 searchQueries: pres.searchQueries,
+                                searchSources: pres.searchSources,
                                 searchFooterText: pres.searchFooterText,
                                 searchFooterIcon: pres.searchFooterIcon,
                                 searchFooterClass: pres.searchFooterClass,
@@ -2284,6 +2415,7 @@
                                 badgeIcon: "rethink",
                                 tagClass: "msg-tag msg-tag--local",
                                 searchQueries: [],
+                                searchSources: [],
                                 searchFooterText: "AI再思考モード（検索なし・思考レベル Medium）で回答を更新しました",
                                 searchFooterIcon: "rethink",
                                 searchFooterClass: "msg-search-footer--local",
@@ -2373,6 +2505,7 @@
                                         ? "msg-tag msg-tag--local"
                                         : "msg-tag msg-tag--grounded",
                                 searchQueries: Array.isArray(newDec.searchQueries) ? newDec.searchQueries : [],
+                                searchSources: normalizeSearchSources(newDec.searchSources),
                                 searchFooterText:
                                     limitReason === "cooldown_24h"
                                         ? "24時間以内のため再検索せず、保存済み検索情報＋AI学習知識から回答しました"
@@ -2690,6 +2823,7 @@
         turnDomRows.delete(turnId);
         chatHistory = chatHistory.filter((entry) => entry._turnId !== turnId);
         santaThoughtNotes = santaThoughtNotes.filter((item) => item.turnId !== turnId);
+        editTurnButtons = editTurnButtons.filter((entry) => entry.turnId !== turnId);
         deleteTurnButtons = deleteTurnButtons.filter((entry) => entry.turnId !== turnId);
         activeCacheBars = activeCacheBars.filter((entry) => {
             if (entry.turnId !== turnId) return true;
@@ -2705,7 +2839,22 @@
         updateCounterAndButton();
     }
 
+    function editAndRetryTurn(turnId, originalText) {
+        if (isSending || typeof turnId !== "number" || !chatRefs) return;
+        deleteConversationTurn(turnId);
+        const restored = String(originalText || "").slice(0, MAX_INPUT_LENGTH);
+        chatRefs.input.value = restored;
+        autoResizeTextarea();
+        updateCounterAndButton();
+        chatRefs.input.focus();
+    }
+
     function syncDeleteTurnButtons() {
+        for (const entry of editTurnButtons) {
+            if (entry.btn) {
+                entry.btn.disabled = isSending;
+            }
+        }
         for (const entry of deleteTurnButtons) {
             if (entry.btn) {
                 entry.btn.disabled = isSending;
@@ -2790,6 +2939,14 @@
         if (chatRefs.searchToggleButton) {
             chatRefs.searchToggleButton.disabled = isSending;
         }
+        if (chatRefs.resetButton) {
+            chatRefs.resetButton.disabled = isSending || chatHistory.length === 0;
+        }
+        if (chatRefs.historyCounter) {
+            const activeTurns = Math.floor(buildRecentHistoryForApi(chatHistory).length / 2);
+            const maxTurns = Math.floor(MAX_HISTORY_MESSAGES / 2);
+            chatRefs.historyCounter.textContent = `履歴 ${activeTurns}/${maxTurns}`;
+        }
         syncDeleteTurnButtons();
     }
 
@@ -2835,6 +2992,7 @@
         webSearchEnabled = true;
         activeCacheBars = [];
         turnDomRows = new Map();
+        editTurnButtons = [];
         deleteTurnButtons = [];
         nextTurnId = 1;
 
@@ -2879,6 +3037,17 @@
         brand.appendChild(emblem);
         brand.appendChild(titles);
 
+        const headerActions = document.createElement("div");
+        headerActions.className = "chat-header__actions";
+
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "reset-chat-button";
+        resetBtn.disabled = true;
+        resetBtn.setAttribute("aria-label", "会話をリセットして最初から始める");
+        resetBtn.setAttribute("title", "表示中のメッセージとAIへの会話履歴をリセットし、最初からやり直します");
+        setIconLabel(resetBtn, "reset-refresh", "会話をリセット", "ui-icon--sm");
+
         const lockBtn = document.createElement("button");
         lockBtn.type = "button";
         lockBtn.className = "lock-button";
@@ -2888,8 +3057,11 @@
         lockBtn.appendChild(lockLabel);
         lockBtn.addEventListener("click", () => lockWorkspace("セッションをロックし、会話履歴を消去しました。"));
 
+        headerActions.appendChild(resetBtn);
+        headerActions.appendChild(lockBtn);
+
         header.appendChild(brand);
-        header.appendChild(lockBtn);
+        header.appendChild(headerActions);
 
         // メッセージ一覧
         const messages = document.createElement("div");
@@ -3021,13 +3193,25 @@
         metaLeft.appendChild(searchToggleBtn);
         metaLeft.appendChild(hint);
 
+        const metaRight = document.createElement("div");
+        metaRight.className = "composer-meta__right";
+
+        const historyCounter = document.createElement("span");
+        historyCounter.id = "history-count-mini";
+        historyCounter.className = "history-count-mini";
+        historyCounter.title = `AIに送信される会話履歴の上限は直近${Math.floor(MAX_HISTORY_MESSAGES / 2)}往復です`;
+        historyCounter.textContent = `履歴 0/${Math.floor(MAX_HISTORY_MESSAGES / 2)}`;
+
         const counter = document.createElement("span");
         counter.id = "char-counter";
         counter.className = "char-counter";
         counter.textContent = `残り ${MAX_INPUT_LENGTH} 文字`;
 
+        metaRight.appendChild(historyCounter);
+        metaRight.appendChild(counter);
+
         metaRow.appendChild(metaLeft);
-        metaRow.appendChild(counter);
+        metaRow.appendChild(metaRight);
 
         composer.appendChild(composerBox);
         composer.appendChild(metaRow);
@@ -3043,10 +3227,26 @@
             input: textarea,
             sendButton: sendBtn,
             counter,
+            historyCounter,
+            resetButton: resetBtn,
             searchToggleButton: searchToggleBtn,
             searchToggleIconSlot,
             searchToggleLabel,
         };
+
+        resetBtn.addEventListener("click", () => {
+            if (isSending || !chatRefs) return;
+            chatHistory = [];
+            santaThoughtNotes = [];
+            activeCacheBars = [];
+            turnDomRows = new Map();
+            editTurnButtons = [];
+            deleteTurnButtons = [];
+            nextTurnId = 1;
+            chatRefs.messages.replaceChildren(welcomeRow);
+            updateCounterAndButton();
+            chatRefs.input.focus();
+        });
 
         updateSearchToggleUi();
 
@@ -3091,6 +3291,7 @@
         webSearchEnabled = true;
         activeCacheBars = [];
         turnDomRows = new Map();
+        editTurnButtons = [];
         deleteTurnButtons = [];
         nextTurnId = 1;
         cachedClientLocation = null;
