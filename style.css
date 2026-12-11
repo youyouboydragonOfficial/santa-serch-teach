@@ -784,6 +784,7 @@ body {
     gap: 8px;
 }
 
+.account-menu-button,
 .reset-chat-button,
 .lock-button {
     flex-shrink: 0;
@@ -803,6 +804,24 @@ body {
     transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, opacity 160ms ease;
 }
 
+.account-menu-button:hover {
+    background: rgba(232, 201, 135, 0.16);
+    border-color: rgba(253, 233, 184, 0.56);
+    transform: translateY(-1px);
+}
+
+.account-menu-button--approved {
+    border-color: rgba(52, 211, 153, 0.48);
+    background: rgba(16, 185, 129, 0.14);
+    color: #a7f3d0;
+}
+
+.account-menu-button--pending {
+    border-color: rgba(251, 191, 36, 0.52);
+    background: rgba(245, 158, 11, 0.14);
+    color: #fde68a;
+}
+
 .reset-chat-button:not(:disabled):hover {
     background: rgba(56, 189, 248, 0.16);
     border-color: rgba(147, 197, 253, 0.48);
@@ -820,6 +839,7 @@ body {
     transform: translateY(-1px);
 }
 
+.account-menu-button svg,
 .reset-chat-button svg,
 .lock-button svg {
     width: 14px;
@@ -2159,6 +2179,7 @@ body {
         gap: 5px;
     }
 
+    .account-menu-button,
     .reset-chat-button,
     .lock-button {
         padding: 7px 9px;
@@ -2267,4 +2288,413 @@ body {
         animation: none !important;
         transition: none !important;
     }
+}
+
+/* =========================================================
+   8. 北極アカウントモーダル（クリスマス仕様）
+   ========================================================= */
+.polar-account-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(3, 9, 24, 0.74);
+    backdrop-filter: blur(8px);
+}
+
+.polar-account-modal[hidden] {
+    display: none;
+}
+
+.polar-account-card {
+    width: min(460px, 100%);
+    max-height: 84dvh;
+    overflow-y: auto;
+    padding: 18px 20px;
+    border-radius: 20px;
+    background: linear-gradient(160deg, rgba(14, 30, 62, 0.96), rgba(8, 19, 42, 0.98));
+    border: 1px solid rgba(253, 230, 138, 0.38);
+    box-shadow:
+        0 24px 60px rgba(2, 6, 20, 0.68),
+        0 0 36px rgba(251, 191, 36, 0.12);
+    color: var(--frost-text);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.polar-account-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(232, 201, 135, 0.22);
+}
+
+.polar-account-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: var(--gold-bright);
+}
+
+.polar-account-close-btn {
+    appearance: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 1px solid rgba(232, 201, 135, 0.28);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--frost-text);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.polar-account-close-btn:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.polar-account-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.polar-account-desc {
+    margin: 0;
+    font-size: 0.83rem;
+    line-height: 1.6;
+    color: var(--frost-muted);
+    white-space: pre-line;
+}
+
+.polar-account-muted {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--frost-dim);
+    text-align: center;
+    padding: 8px 0;
+}
+
+.polar-gsi-frame {
+    padding: 14px;
+    border-radius: 16px;
+    background: linear-gradient(145deg, rgba(16, 44, 48, 0.48), rgba(62, 16, 36, 0.42));
+    border: 1px solid rgba(253, 230, 138, 0.34);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.polar-gsi-frame__label {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #fde68a;
+    letter-spacing: 0.03em;
+}
+
+.polar-gsi-slot {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.polar-account-profile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(232, 201, 135, 0.22);
+}
+
+.polar-account-profile__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.polar-account-profile__info strong {
+    font-size: 0.85rem;
+    color: var(--snow-white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.polar-account-profile__info span {
+    font-size: 0.72rem;
+    color: var(--frost-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.polar-account-ghost-btn {
+    flex-shrink: 0;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 164, 175, 0.38);
+    background: rgba(190, 18, 60, 0.16);
+    color: #ffe4e6;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.polar-account-alert {
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    line-height: 1.5;
+}
+
+.polar-account-alert--error {
+    background: rgba(190, 18, 60, 0.2);
+    border: 1px solid rgba(251, 113, 133, 0.48);
+    color: #ffe4e6;
+}
+
+.polar-account-alert--notice {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.44);
+    color: #d1fae5;
+}
+
+.polar-status-card {
+    padding: 14px;
+    border-radius: 14px;
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(251, 191, 36, 0.36);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.polar-status-card__head {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #fde68a;
+}
+
+.polar-request-form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.polar-form-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--frost-text);
+}
+
+.polar-form-input,
+.polar-form-textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(232, 201, 135, 0.3);
+    background: rgba(5, 12, 30, 0.72);
+    color: var(--snow-white);
+    font-family: inherit;
+    font-size: 0.84rem;
+    resize: vertical;
+}
+
+.polar-primary-btn {
+    padding: 9px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(253, 233, 184, 0.46);
+    background: linear-gradient(135deg, #d81b48 0%, #9f1239 100%);
+    color: var(--snow-white);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.polar-primary-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.polar-account-tabs {
+    display: flex;
+    gap: 8px;
+}
+
+.polar-tab-btn {
+    flex: 1;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(232, 201, 135, 0.24);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--frost-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.polar-tab-btn--active {
+    background: rgba(232, 201, 135, 0.16);
+    border-color: rgba(253, 230, 138, 0.54);
+    color: var(--gold-bright);
+}
+
+.polar-conv-list,
+.polar-admin-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 44dvh;
+    overflow-y: auto;
+}
+
+.polar-conv-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(232, 201, 135, 0.18);
+}
+
+.polar-conv-item--active {
+    border-color: rgba(52, 211, 153, 0.52);
+    background: rgba(16, 185, 129, 0.1);
+}
+
+.polar-conv-item__open {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    background: transparent;
+    border: none;
+    color: inherit;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.polar-conv-item__title {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--snow-white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.polar-conv-item__meta {
+    font-size: 0.69rem;
+    color: var(--frost-dim);
+}
+
+.polar-conv-item__delete {
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid rgba(251, 113, 133, 0.3);
+    background: rgba(190, 18, 60, 0.14);
+    color: #fda4af;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.polar-admin-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(232, 201, 135, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.polar-admin-item__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+}
+
+.polar-admin-item__reason {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--frost-muted);
+    line-height: 1.45;
+}
+
+.polar-status-pill {
+    flex-shrink: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+}
+
+.polar-status-pill--pending {
+    background: rgba(245, 158, 11, 0.22);
+    color: #fde68a;
+}
+
+.polar-status-pill--approved {
+    background: rgba(16, 185, 129, 0.22);
+    color: #a7f3d0;
+}
+
+.polar-status-pill--rejected {
+    background: rgba(190, 18, 60, 0.24);
+    color: #fecdd3;
+}
+
+.polar-admin-item__actions {
+    display: flex;
+    gap: 8px;
+}
+
+.polar-approve-btn,
+.polar-reject-btn {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.polar-approve-btn {
+    border: 1px solid rgba(52, 211, 153, 0.54);
+    background: rgba(16, 185, 129, 0.2);
+    color: #d1fae5;
+}
+
+.polar-reject-btn {
+    border: 1px solid rgba(251, 113, 133, 0.48);
+    background: rgba(190, 18, 60, 0.2);
+    color: #ffe4e6;
 }

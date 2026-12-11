@@ -33,6 +33,21 @@
     let nextTurnId = 1;
     let cachedClientLocation = null;
     let triggerChristmasSparkleBurst = null;
+    let googleClientIdConfig = "";
+    let currentConversationId = null;
+    let accountState = {
+        accountToken: null,
+        user: null,
+        pendingCount: 0,
+        conversations: [],
+        adminRequests: [],
+        activeTab: "history",
+        loading: false,
+        errorText: "",
+        noticeText: "",
+    };
+    let gsiScriptRequested = false;
+    let gsiInitializedClientId = "";
 
     // 認証ゲート要素
     const polarShell = document.getElementById("polar-shell");
@@ -1052,6 +1067,24 @@
                 break;
             case "cancel-x":
                 svg.appendChild(createSvgElement("path", { d: "M6 6l12 12M18 6L6 18" }));
+                break;
+            case "santa-account":
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "11.5", r: "3.2" }));
+                svg.appendChild(createSvgElement("path", { d: "M6.5 19.5a5.5 5.5 0 0 1 11 0" }));
+                svg.appendChild(createSvgElement("path", { d: "M8.8 8.2L12 4l3.2 4.2" }));
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "3.5", r: "1", fill: "currentColor" }));
+                break;
+            case "cloud-check":
+                svg.appendChild(createSvgElement("path", { d: "M7.5 18.5h9.2a3.3 3.3 0 0 0 .5-6.5 4.8 4.8 0 0 0-9.2-1.2 3.5 3.5 0 0 0-.5 7.7Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M9.5 14l1.8 1.8 3.5-3.6" }));
+                break;
+            case "clock-wait":
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "8" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 7.5V12l3 1.8" }));
+                break;
+            case "shield-admin":
+                svg.appendChild(createSvgElement("path", { d: "M12 3.5l7 3v5c0 4.2-2.9 7.5-7 9-4.1-1.5-7-4.8-7-9v-5Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M9.5 12l1.8 1.8 3.4-3.6" }));
                 break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
@@ -2154,6 +2187,21 @@
                 if (sourcesWrapEl) {
                     renderBubbleSourcesBlock(sourcesWrapEl, chosen.searchSources);
                 }
+                if (typeof meta.turnId === "number") {
+                    const savedRowMeta = chatHistory.find((entry) => entry._turnId === meta.turnId && entry.role === "model");
+                    if (savedRowMeta) {
+                        savedRowMeta._savedMeta = {
+                            badge: chosen.badge || "",
+                            badgeIcon: chosen.badgeIcon || "",
+                            searchQueries: Array.isArray(chosen.searchQueries) ? chosen.searchQueries : [],
+                            searchSources: normalizeSearchSources(chosen.searchSources),
+                            searchFooterText: chosen.searchFooterText || "",
+                            searchFooterIcon: chosen.searchFooterIcon || "",
+                            searchFooterClass: chosen.searchFooterClass || "",
+                        };
+                    }
+                    scheduleSaveCurrentConversation();
+                }
                 if (versionSwitcherEl) {
                     const tabButtons = [];
                     for (const child of versionSwitcherEl.children) {
@@ -2878,6 +2926,13 @@
             return false;
         });
         updateCounterAndButton();
+        if (chatHistory.length > 0) {
+            scheduleSaveCurrentConversation();
+        } else if (currentConversationId && isApprovedAccountActive()) {
+            const deletedId = currentConversationId;
+            currentConversationId = null;
+            void deleteSavedConversationById(deletedId);
+        }
     }
 
     function editAndRetryTurn(turnId, originalText) {
@@ -3100,6 +3155,14 @@
         const headerActions = document.createElement("div");
         headerActions.className = "chat-header__actions";
 
+        const accountBtn = document.createElement("button");
+        accountBtn.type = "button";
+        accountBtn.id = "account-menu-button";
+        accountBtn.className = "account-menu-button";
+        accountBtn.setAttribute("aria-label", "北極アカウント（Googleログイン・履歴保存）");
+        accountBtn.setAttribute("title", "Googleログインで会話履歴の保存・管理を行います（未ログインでもそのまま使えます）");
+        setIconLabel(accountBtn, "santa-account", "保存ログイン", "ui-icon--sm");
+
         const resetBtn = document.createElement("button");
         resetBtn.type = "button";
         resetBtn.className = "reset-chat-button";
@@ -3117,6 +3180,7 @@
         lockBtn.appendChild(lockLabel);
         lockBtn.addEventListener("click", () => lockWorkspace("セッションをロックし、会話履歴を消去しました。"));
 
+        headerActions.appendChild(accountBtn);
         headerActions.appendChild(resetBtn);
         headerActions.appendChild(lockBtn);
 
@@ -3272,8 +3336,9 @@
         searchToggleBtn.appendChild(searchToggleLabel);
 
         const hint = document.createElement("span");
+        hint.id = "composer-storage-hint";
         hint.className = "composer-meta__hint";
-        hint.textContent = "メモリ内履歴のみ（リロードで完全消去）";
+        hint.textContent = "ゲスト利用中（リロードで完全消去）";
 
         metaLeft.appendChild(searchToggleBtn);
         metaLeft.appendChild(hint);
@@ -3302,19 +3367,46 @@
         composer.appendChild(composerBox);
         composer.appendChild(metaRow);
 
+        const accountModal = document.createElement("div");
+        accountModal.id = "polar-account-modal";
+        accountModal.className = "polar-account-modal";
+        accountModal.hidden = true;
+        accountModal.setAttribute("role", "dialog");
+        accountModal.setAttribute("aria-modal", "true");
+        accountModal.setAttribute("aria-label", "北極アカウント・会話履歴管理");
+
+        const accountModalCard = document.createElement("div");
+        accountModalCard.className = "polar-account-card";
+        accountModal.appendChild(accountModalCard);
+
+        accountModal.addEventListener("click", (evt) => {
+            if (evt.target === accountModal) {
+                accountModal.hidden = true;
+            }
+        });
+
         workspace.appendChild(header);
         workspace.appendChild(messages);
         workspace.appendChild(composer);
+        workspace.appendChild(accountModal);
 
         chatMount.appendChild(workspace);
 
+        googleClientIdConfig = String(workspaceConfig?.googleClientId || "").trim();
+        currentConversationId = null;
+
         chatRefs = {
             messages,
+            welcomeRow,
             input: textarea,
             sendButton: sendBtn,
             counter,
             historyCounter,
+            storageHint: hint,
             resetButton: resetBtn,
+            accountButton: accountBtn,
+            accountModal,
+            accountModalCard,
             editBanner,
             editBannerText,
             editCancelButton: editCancelBtn,
@@ -3322,6 +3414,10 @@
             searchToggleIconSlot,
             searchToggleLabel,
         };
+
+        accountBtn.addEventListener("click", () => {
+            openAccountModal();
+        });
 
         resetBtn.addEventListener("click", () => {
             if (isSending || !chatRefs) return;
@@ -3333,10 +3429,14 @@
             editTurnButtons = [];
             deleteTurnButtons = [];
             nextTurnId = 1;
+            currentConversationId = null;
             chatRefs.messages.replaceChildren(welcomeRow);
             updateCounterAndButton();
             chatRefs.input.focus();
         });
+
+        ensureGoogleSignInScript();
+        updateAccountUiBadges();
 
         updateSearchToggleUi();
 
@@ -3391,6 +3491,18 @@
         pendingEditState = null;
         nextTurnId = 1;
         cachedClientLocation = null;
+        currentConversationId = null;
+        accountState = {
+            accountToken: null,
+            user: null,
+            pendingCount: 0,
+            conversations: [],
+            adminRequests: [],
+            activeTab: "history",
+            loading: false,
+            errorText: "",
+            noticeText: "",
+        };
         chatRefs = null;
         chatMount.replaceChildren();
         chatMount.hidden = true;
@@ -4015,6 +4127,15 @@
                 role: "model",
                 parts: [{ text: replyText }],
                 _turnId: turnId,
+                _savedMeta: {
+                    badge: pres.badge || "",
+                    badgeIcon: pres.badgeIcon || "",
+                    searchQueries: Array.isArray(pres.searchQueries) ? pres.searchQueries : [],
+                    searchSources: normalizeSearchSources(pres.searchSources),
+                    searchFooterText: pres.searchFooterText || "",
+                    searchFooterIcon: pres.searchFooterIcon || "",
+                    searchFooterClass: pres.searchFooterClass || "",
+                },
             });
             const botHistoryIndex = chatHistory.length - 1;
 
@@ -4030,6 +4151,7 @@
                     ...(clientLocation ? { clientLocation } : {}),
                 },
             });
+            scheduleSaveCurrentConversation();
         } catch (err) {
             if (err?.code === "AUTH_EXPIRED") {
                 thinkingRow.remove();
@@ -4080,6 +4202,825 @@
                 chatRefs.input.focus();
             }
         }
+    }
+
+    // =========================================================================
+    // 7.5 北極アカウント（Googleログイン・承認リクエスト・D1会話履歴保存）
+    // =========================================================================
+    function isApprovedAccountActive() {
+        return Boolean(accountState?.accountToken && accountState?.user?.status === "approved");
+    }
+
+    function ensureGoogleSignInScript() {
+        if (gsiScriptRequested || !googleClientIdConfig) return;
+        if (typeof document === "undefined" || !document.head || typeof document.head.appendChild !== "function") {
+            return;
+        }
+        if (window.google?.accounts?.id) {
+            gsiScriptRequested = true;
+            return;
+        }
+        gsiScriptRequested = true;
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden && !accountState.user) {
+                renderAccountModalContent();
+            }
+        };
+        document.head.appendChild(script);
+    }
+
+    async function callAccountApi(op, payload = {}) {
+        if (!authSession.token || !authSession.aesKey) {
+            throw new Error("NO_SESSION");
+        }
+        const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
+            op,
+            ...(accountState.accountToken ? { accountToken: accountState.accountToken } : {}),
+            ...payload,
+        });
+        const response = await fetch(WORKER_ENDPOINT, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${authSession.token}`,
+            },
+            body: JSON.stringify({
+                action: "account",
+                iv: encryptedPayload.iv,
+                ciphertext: encryptedPayload.ciphertext,
+            }),
+        });
+        if (response.status === 401) {
+            const authErr = new Error("AUTH_EXPIRED");
+            authErr.code = "AUTH_EXPIRED";
+            throw authErr;
+        }
+        const data = await response.json();
+        if (!data?.encrypted || !data?.iv || !data?.ciphertext) {
+            throw new Error(data?.error || "ACCOUNT_API_ERROR");
+        }
+        resetIdleTimer();
+        const decrypted = await decryptJsonPayload(authSession.aesKey, data.iv, data.ciphertext);
+        if (decrypted?.code === "ACCOUNT_AUTH_EXPIRED") {
+            accountState.accountToken = null;
+            accountState.user = null;
+            accountState.conversations = [];
+            accountState.adminRequests = [];
+            updateAccountUiBadges();
+        }
+        return decrypted;
+    }
+
+    function buildPersistedMessagesSnapshot() {
+        const snapshot = [];
+        for (const item of chatHistory) {
+            const role = item?.role === "model" ? "model" : item?.role === "user" ? "user" : null;
+            const text = typeof item?.parts?.[0]?.text === "string" ? item.parts[0].text.trim() : "";
+            if (!role || !text) continue;
+            snapshot.push({
+                role,
+                text,
+                ...(item?._savedMeta ? { meta: item._savedMeta } : {}),
+            });
+        }
+        return snapshot;
+    }
+
+    function generateConversationId() {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+            return `conv_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+        }
+        return `conv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    }
+
+    async function scheduleSaveCurrentConversation() {
+        if (!isApprovedAccountActive() || chatHistory.length === 0) return;
+        const snapshot = buildPersistedMessagesSnapshot();
+        if (snapshot.length === 0) return;
+        if (!currentConversationId) {
+            currentConversationId = generateConversationId();
+        }
+        const firstUserText = snapshot.find((m) => m.role === "user")?.text || "サンタさんとの会話";
+        const title = firstUserText.trim().replace(/\s+/g, " ").slice(0, 48);
+        try {
+            const res = await callAccountApi("save_conversation", {
+                conversationId: currentConversationId,
+                title,
+                messages: snapshot,
+                thoughts: getRecentThoughtTexts(),
+            });
+            if (res?.ok && accountState.user?.status === "approved") {
+                const listRes = await callAccountApi("list_conversations");
+                if (listRes?.ok && Array.isArray(listRes.conversations)) {
+                    accountState.conversations = listRes.conversations;
+                    if (chatRefs?.accountModal && !chatRefs.accountModal.hidden && accountState.activeTab === "history") {
+                        renderAccountModalContent();
+                    }
+                }
+            }
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+            }
+        }
+    }
+
+    async function deleteSavedConversationById(convId) {
+        if (!isApprovedAccountActive() || !convId) return;
+        try {
+            await callAccountApi("delete_conversation", { conversationId: convId });
+            accountState.conversations = accountState.conversations.filter((c) => c.id !== convId);
+            if (currentConversationId === convId) {
+                currentConversationId = null;
+            }
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+        } catch {
+            // 非同期削除エラーは安全に無視
+        }
+    }
+
+    async function loadSavedConversationIntoChat(convId) {
+        if (!isApprovedAccountActive() || !convId || !chatRefs || isSending) return;
+        accountState.loading = true;
+        accountState.errorText = "";
+        renderAccountModalContent();
+        try {
+            const res = await callAccountApi("load_conversation", { conversationId: convId });
+            if (!res?.ok || !res?.conversation) {
+                accountState.errorText = res?.error || "会話の読み込みに失敗しました。";
+                return;
+            }
+            clearPendingEditState({ restoreDraft: false });
+            chatHistory = [];
+            santaThoughtNotes = [];
+            activeCacheBars = [];
+            turnDomRows = new Map();
+            editTurnButtons = [];
+            deleteTurnButtons = [];
+            nextTurnId = 1;
+            currentConversationId = res.conversation.id;
+            chatRefs.messages.replaceChildren(chatRefs.welcomeRow);
+
+            const loadedMessages = Array.isArray(res.conversation.messages) ? res.conversation.messages : [];
+            let pairTurnId = null;
+            for (const msg of loadedMessages) {
+                const role = msg?.role === "model" ? "model" : msg?.role === "user" ? "user" : null;
+                const text = typeof msg?.text === "string" ? msg.text.trim() : "";
+                if (!role || !text) continue;
+                if (role === "user") {
+                    pairTurnId = nextTurnId++;
+                    chatHistory.push({ role: "user", parts: [{ text }], _turnId: pairTurnId });
+                    appendMessageBubble(text, "user", { turnId: pairTurnId });
+                } else {
+                    const useTurnId = pairTurnId || nextTurnId++;
+                    const meta = msg?.meta && typeof msg.meta === "object" ? msg.meta : {};
+                    chatHistory.push({
+                        role: "model",
+                        parts: [{ text }],
+                        _turnId: useTurnId,
+                        _savedMeta: meta,
+                    });
+                    appendMessageBubble(text, "bot", {
+                        turnId: useTurnId,
+                        badge: meta.badge || "保存済み履歴",
+                        badgeIcon: meta.badgeIcon || "cloud-check",
+                        isGrounded: Boolean(meta.searchSources?.length || meta.searchQueries?.length),
+                        isLocal: !(meta.searchSources?.length || meta.searchQueries?.length),
+                        searchQueries: Array.isArray(meta.searchQueries) ? meta.searchQueries : [],
+                        searchSources: normalizeSearchSources(meta.searchSources),
+                        searchFooterText: meta.searchFooterText || "北極クラウドから復元した会話です",
+                        searchFooterIcon: meta.searchFooterIcon || "cloud-check",
+                        searchFooterClass: meta.searchFooterClass || "msg-search-footer--local",
+                    });
+                    pairTurnId = null;
+                }
+            }
+
+            const loadedThoughts = Array.isArray(res.conversation.thoughts) ? res.conversation.thoughts : [];
+            for (const t of loadedThoughts) {
+                if (typeof t === "string" && t.trim()) {
+                    santaThoughtNotes.push({ text: t.trim(), turnId: null });
+                }
+            }
+
+            updateCounterAndButton();
+            chatRefs.accountModal.hidden = true;
+            chatRefs.input.focus();
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                return;
+            }
+            accountState.errorText = "会話の読み込み中にエラーが発生しました。";
+        } finally {
+            accountState.loading = false;
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+        }
+    }
+
+    function updateAccountUiBadges() {
+        if (!chatRefs?.accountButton) return;
+        const btn = chatRefs.accountButton;
+        const user = accountState.user;
+        btn.classList.remove("account-menu-button--approved", "account-menu-button--pending");
+
+        if (!user) {
+            setIconLabel(btn, "santa-account", "保存ログイン", "ui-icon--sm");
+            if (chatRefs.storageHint) {
+                chatRefs.storageHint.textContent = "ゲスト利用中（リロードで完全消去）";
+            }
+            return;
+        }
+
+        if (user.status === "approved") {
+            btn.classList.add("account-menu-button--approved");
+            const pendingSuffix = user.isAdmin && accountState.pendingCount > 0 ? ` (${accountState.pendingCount})` : "";
+            const label = user.isAdmin ? `管理者${pendingSuffix}` : "保存ON";
+            setIconLabel(btn, user.isAdmin ? "shield-admin" : "cloud-check", label, "ui-icon--sm");
+            if (chatRefs.storageHint) {
+                chatRefs.storageHint.textContent = "北極クラウドへ会話履歴を自動保存中";
+            }
+            return;
+        }
+
+        btn.classList.add("account-menu-button--pending");
+        setIconLabel(
+            btn,
+            "clock-wait",
+            user.status === "pending" ? "承認待ち" : "利用申請",
+            "ui-icon--sm"
+        );
+        if (chatRefs.storageHint) {
+            chatRefs.storageHint.textContent = "承認待ち中はゲスト利用（リロードで消去）";
+        }
+    }
+
+    async function handleGoogleCredentialResponse(response) {
+        const idToken = response?.credential;
+        if (!idToken) return;
+        accountState.loading = true;
+        accountState.errorText = "";
+        accountState.noticeText = "";
+        renderAccountModalContent();
+        try {
+            const res = await callAccountApi("google_login", { idToken });
+            if (!res?.ok || !res?.user) {
+                accountState.errorText = res?.error || "Googleログインの確認に失敗しました。";
+                return;
+            }
+            accountState.accountToken = res.accountToken;
+            accountState.user = res.user;
+            accountState.pendingCount = Number(res.pendingCount || 0);
+            accountState.activeTab = "history";
+            if (res.user.status === "approved") {
+                const listRes = await callAccountApi("list_conversations");
+                accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
+                if (res.user.isAdmin) {
+                    const adminRes = await callAccountApi("admin_list_requests");
+                    accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
+                }
+                if (chatHistory.length > 0) {
+                    void scheduleSaveCurrentConversation();
+                }
+            }
+            updateAccountUiBadges();
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                return;
+            }
+            accountState.errorText = "ログイン通信中にエラーが発生しました。";
+        } finally {
+            accountState.loading = false;
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+        }
+    }
+
+    async function refreshAccountStatusAndLists() {
+        if (!accountState.accountToken) return;
+        accountState.loading = true;
+        accountState.errorText = "";
+        renderAccountModalContent();
+        try {
+            const res = await callAccountApi("account_status");
+            if (res?.ok && res?.user) {
+                accountState.user = res.user;
+                accountState.pendingCount = Number(res.pendingCount || 0);
+                if (res.user.status === "approved") {
+                    const listRes = await callAccountApi("list_conversations");
+                    accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
+                    if (res.user.isAdmin) {
+                        const adminRes = await callAccountApi("admin_list_requests");
+                        accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
+                    }
+                }
+                updateAccountUiBadges();
+            }
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                return;
+            }
+            accountState.errorText = "最新情報の取得に失敗しました。";
+        } finally {
+            accountState.loading = false;
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+        }
+    }
+
+    function logoutPolarAccountToGuest() {
+        accountState = {
+            accountToken: null,
+            user: null,
+            pendingCount: 0,
+            conversations: [],
+            adminRequests: [],
+            activeTab: "history",
+            loading: false,
+            errorText: "",
+            noticeText: "ログアウトし、ゲスト利用（保存なし）に戻りました。",
+        };
+        currentConversationId = null;
+        updateAccountUiBadges();
+        if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+            renderAccountModalContent();
+        }
+    }
+
+    function openAccountModal() {
+        if (!chatRefs?.accountModal) return;
+        accountState.errorText = "";
+        accountState.noticeText = "";
+        chatRefs.accountModal.hidden = false;
+        renderAccountModalContent();
+        if (accountState.accountToken && accountState.user) {
+            void refreshAccountStatusAndLists();
+        }
+    }
+
+    function renderGoogleSignInSlot(slotEl) {
+        if (!slotEl) return;
+        if (!googleClientIdConfig) {
+            const msg = document.createElement("p");
+            msg.className = "polar-account-muted";
+            msg.textContent = "Googleログイン設定が未設定です。";
+            slotEl.appendChild(msg);
+            return;
+        }
+        const mountBtn = () => {
+            if (!window.google?.accounts?.id) return false;
+            if (gsiInitializedClientId !== googleClientIdConfig) {
+                window.google.accounts.id.initialize({
+                    client_id: googleClientIdConfig,
+                    callback: handleGoogleCredentialResponse,
+                });
+                gsiInitializedClientId = googleClientIdConfig;
+            }
+            slotEl.replaceChildren();
+            window.google.accounts.id.renderButton(slotEl, {
+                theme: "outline",
+                size: "large",
+                shape: "pill",
+                text: "signin_with",
+                locale: "ja",
+                width: 260,
+            });
+            return true;
+        };
+
+        if (!mountBtn()) {
+            const waitNote = document.createElement("p");
+            waitNote.className = "polar-account-muted";
+            waitNote.textContent = "Googleログインボタンを読み込んでいます…";
+            slotEl.appendChild(waitNote);
+            let tries = 0;
+            const pollId = setInterval(() => {
+                tries += 1;
+                if (mountBtn() || tries >= 25 || !chatRefs?.accountModal || chatRefs.accountModal.hidden) {
+                    clearInterval(pollId);
+                }
+            }, 200);
+        }
+    }
+
+    function renderAccountModalContent() {
+        if (!chatRefs?.accountModalCard) return;
+        const card = chatRefs.accountModalCard;
+        card.replaceChildren();
+
+        const header = document.createElement("div");
+        header.className = "polar-account-header";
+
+        const titleWrap = document.createElement("div");
+        titleWrap.className = "polar-account-title";
+        titleWrap.appendChild(buildUiIconSvg("santa-account", "ui-icon--md"));
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = "北極アカウント・会話履歴";
+        titleWrap.appendChild(titleSpan);
+
+        const closeBtn = document.createElement("button");
+        closeBtn.type = "button";
+        closeBtn.className = "polar-account-close-btn";
+        closeBtn.setAttribute("aria-label", "閉じる");
+        closeBtn.appendChild(buildUiIconSvg("cancel-x", "ui-icon--sm"));
+        closeBtn.addEventListener("click", () => {
+            chatRefs.accountModal.hidden = true;
+        });
+
+        header.appendChild(titleWrap);
+        header.appendChild(closeBtn);
+        card.appendChild(header);
+
+        if (accountState.errorText) {
+            const errBox = document.createElement("p");
+            errBox.className = "polar-account-alert polar-account-alert--error";
+            errBox.textContent = accountState.errorText;
+            card.appendChild(errBox);
+        }
+        if (accountState.noticeText) {
+            const okBox = document.createElement("p");
+            okBox.className = "polar-account-alert polar-account-alert--notice";
+            okBox.textContent = accountState.noticeText;
+            card.appendChild(okBox);
+        }
+
+        const user = accountState.user;
+
+        // 1. 未ログイン（ゲスト状態）
+        if (!user) {
+            const guestCard = document.createElement("div");
+            guestCard.className = "polar-account-section";
+
+            const desc = document.createElement("p");
+            desc.className = "polar-account-desc";
+            desc.textContent =
+                "ログインしなくてもこのままゲストとしてチャットできます（リロードで会話は消去）。会話を保存したい場合は Google アカウントでログインして利用申請を行ってください。";
+            guestCard.appendChild(desc);
+
+            const gsiFrame = document.createElement("div");
+            gsiFrame.className = "polar-gsi-frame";
+            const gsiTitle = document.createElement("span");
+            gsiTitle.className = "polar-gsi-frame__label";
+            gsiTitle.textContent = "北極クラウド保存・承認制ログイン";
+            const gsiSlot = document.createElement("div");
+            gsiSlot.id = "google-signin-btn-slot";
+            gsiSlot.className = "polar-gsi-slot";
+            gsiFrame.appendChild(gsiTitle);
+            gsiFrame.appendChild(gsiSlot);
+            guestCard.appendChild(gsiFrame);
+
+            card.appendChild(guestCard);
+            renderGoogleSignInSlot(gsiSlot);
+            return;
+        }
+
+        // ログイン済みユーザー情報バー
+        const profileBar = document.createElement("div");
+        profileBar.className = "polar-account-profile";
+        const profInfo = document.createElement("div");
+        profInfo.className = "polar-account-profile__info";
+        const profName = document.createElement("strong");
+        profName.textContent = user.name || user.email;
+        const profEmail = document.createElement("span");
+        profEmail.textContent = user.email;
+        profInfo.appendChild(profName);
+        profInfo.appendChild(profEmail);
+
+        const logoutBtn = document.createElement("button");
+        logoutBtn.type = "button";
+        logoutBtn.className = "polar-account-ghost-btn";
+        logoutBtn.textContent = "ログアウト";
+        logoutBtn.disabled = accountState.loading;
+        logoutBtn.addEventListener("click", logoutPolarAccountToGuest);
+
+        profileBar.appendChild(profInfo);
+        profileBar.appendChild(logoutBtn);
+        card.appendChild(profileBar);
+
+        // 2. 未承認（未申請 / 却下 / 承認待ち）
+        if (user.status !== "approved") {
+            const reqSection = document.createElement("div");
+            reqSection.className = "polar-account-section";
+
+            if (user.status === "pending") {
+                const waitBox = document.createElement("div");
+                waitBox.className = "polar-status-card";
+                const waitHead = document.createElement("div");
+                waitHead.className = "polar-status-card__head";
+                setIconLabel(waitHead, "clock-wait", "承認待ち中です", "ui-icon--sm");
+                const waitBody = document.createElement("p");
+                waitBody.className = "polar-account-desc";
+                waitBody.textContent = `申請理由：「${user.requestReason}」\n管理者が承認すると、この画面から会話履歴の保存が使えるようになります。`;
+                const checkBtn = document.createElement("button");
+                checkBtn.type = "button";
+                checkBtn.className = "polar-primary-btn";
+                checkBtn.textContent = accountState.loading ? "確認中…" : "承認状況を再確認";
+                checkBtn.disabled = accountState.loading;
+                checkBtn.addEventListener("click", refreshAccountStatusAndLists);
+
+                waitBox.appendChild(waitHead);
+                waitBox.appendChild(waitBody);
+                waitBox.appendChild(checkBtn);
+                reqSection.appendChild(waitBox);
+                card.appendChild(reqSection);
+                return;
+            }
+
+            if (user.status === "rejected") {
+                const rejNote = document.createElement("p");
+                rejNote.className = "polar-account-alert polar-account-alert--error";
+                rejNote.textContent = "前回の利用申請は見送られました。必要であれば理由を改めて送信できます。";
+                reqSection.appendChild(rejNote);
+            }
+
+            const form = document.createElement("form");
+            form.className = "polar-request-form";
+
+            const nameLabel = document.createElement("label");
+            nameLabel.className = "polar-form-label";
+            nameLabel.textContent = "お名前（ニックネーム可）";
+            const nameInput = document.createElement("input");
+            nameInput.type = "text";
+            nameInput.maxLength = 60;
+            nameInput.className = "polar-form-input";
+            nameInput.value = user.name || "";
+
+            const reasonLabel = document.createElement("label");
+            reasonLabel.className = "polar-form-label";
+            reasonLabel.textContent = "なぜログイン・利用したいですか？（管理者へ送信）";
+            const reasonInput = document.createElement("textarea");
+            reasonInput.rows = 3;
+            reasonInput.maxLength = 300;
+            reasonInput.required = true;
+            reasonInput.className = "polar-form-textarea";
+            reasonInput.placeholder = "例：クリスマスプレゼント相談の履歴を残して使いたいです！";
+
+            const submitBtn = document.createElement("button");
+            submitBtn.type = "submit";
+            submitBtn.className = "polar-primary-btn";
+            submitBtn.disabled = accountState.loading;
+            submitBtn.textContent = accountState.loading ? "送信中…" : "利用リクエストを送信";
+
+            form.appendChild(nameLabel);
+            form.appendChild(nameInput);
+            form.appendChild(reasonLabel);
+            form.appendChild(reasonInput);
+            form.appendChild(submitBtn);
+
+            form.addEventListener("submit", async (evt) => {
+                evt.preventDefault();
+                const reasonVal = reasonInput.value.trim();
+                if (reasonVal.length < 2) {
+                    accountState.errorText = "利用したい理由を2文字以上で入力してください。";
+                    renderAccountModalContent();
+                    return;
+                }
+                accountState.loading = true;
+                accountState.errorText = "";
+                renderAccountModalContent();
+                try {
+                    const res = await callAccountApi("submit_request", {
+                        displayName: nameInput.value.trim(),
+                        reason: reasonVal,
+                    });
+                    if (!res?.ok || !res?.user) {
+                        accountState.errorText = res?.error || "申請の送信に失敗しました。";
+                    } else {
+                        accountState.user = res.user;
+                        accountState.noticeText = "利用リクエストを送信しました！管理者の承認をお待ちください。";
+                        updateAccountUiBadges();
+                    }
+                } catch {
+                    accountState.errorText = "申請の送信中にエラーが発生しました。";
+                } finally {
+                    accountState.loading = false;
+                    renderAccountModalContent();
+                }
+            });
+
+            reqSection.appendChild(form);
+            card.appendChild(reqSection);
+            return;
+        }
+
+        // 3. 承認済みユーザー（＆管理者タブ）
+        if (user.isAdmin) {
+            const tabs = document.createElement("div");
+            tabs.className = "polar-account-tabs";
+
+            const histTabBtn = document.createElement("button");
+            histTabBtn.type = "button";
+            histTabBtn.className = `polar-tab-btn${accountState.activeTab === "history" ? " polar-tab-btn--active" : ""}`;
+            histTabBtn.textContent = `保存された会話 (${accountState.conversations.length})`;
+            histTabBtn.addEventListener("click", () => {
+                accountState.activeTab = "history";
+                renderAccountModalContent();
+            });
+
+            const adminTabBtn = document.createElement("button");
+            adminTabBtn.type = "button";
+            adminTabBtn.className = `polar-tab-btn${accountState.activeTab === "admin" ? " polar-tab-btn--active" : ""}`;
+            const pCount = accountState.adminRequests.filter((r) => r.status === "pending").length || accountState.pendingCount;
+            adminTabBtn.textContent = pCount > 0 ? `承認管理 (${pCount}件待ち)` : "承認管理";
+            adminTabBtn.addEventListener("click", () => {
+                accountState.activeTab = "admin";
+                renderAccountModalContent();
+            });
+
+            tabs.appendChild(histTabBtn);
+            tabs.appendChild(adminTabBtn);
+            card.appendChild(tabs);
+        }
+
+        if (user.isAdmin && accountState.activeTab === "admin") {
+            const adminSection = document.createElement("div");
+            adminSection.className = "polar-account-section";
+
+            if (accountState.adminRequests.length === 0) {
+                const emptyNote = document.createElement("p");
+                emptyNote.className = "polar-account-muted";
+                emptyNote.textContent = "まだ他のユーザーからの利用リクエストはありません。";
+                adminSection.appendChild(emptyNote);
+            } else {
+                const list = document.createElement("div");
+                list.className = "polar-admin-list";
+                for (const reqItem of accountState.adminRequests) {
+                    const rowCard = document.createElement("div");
+                    rowCard.className = "polar-admin-item";
+
+                    const topRow = document.createElement("div");
+                    topRow.className = "polar-admin-item__top";
+                    const nameSpan = document.createElement("strong");
+                    nameSpan.textContent = `${reqItem.name || "名前なし"} (${reqItem.email})`;
+                    const statusBadge = document.createElement("span");
+                    statusBadge.className = `polar-status-pill polar-status-pill--${reqItem.status}`;
+                    statusBadge.textContent =
+                        reqItem.status === "approved"
+                            ? "承認済み"
+                            : reqItem.status === "rejected"
+                            ? "却下"
+                            : "承認待ち";
+                    topRow.appendChild(nameSpan);
+                    topRow.appendChild(statusBadge);
+
+                    const reasonP = document.createElement("p");
+                    reasonP.className = "polar-admin-item__reason";
+                    reasonP.textContent = reqItem.requestReason ? `理由：${reqItem.requestReason}` : "（未申請・ログインのみ）";
+
+                    const btnRow = document.createElement("div");
+                    btnRow.className = "polar-admin-item__actions";
+                    if (reqItem.status !== "approved") {
+                        const approveBtn = document.createElement("button");
+                        approveBtn.type = "button";
+                        approveBtn.className = "polar-approve-btn";
+                        approveBtn.textContent = "承認する";
+                        approveBtn.disabled = accountState.loading;
+                        approveBtn.addEventListener("click", async () => {
+                            accountState.loading = true;
+                            renderAccountModalContent();
+                            try {
+                                const res = await callAccountApi("admin_review_request", {
+                                    targetSub: reqItem.sub,
+                                    decision: "approved",
+                                });
+                                if (res?.ok) {
+                                    accountState.pendingCount = Number(res.pendingCount || 0);
+                                    const listRes = await callAccountApi("admin_list_requests");
+                                    accountState.adminRequests = Array.isArray(listRes?.requests) ? listRes.requests : [];
+                                    updateAccountUiBadges();
+                                }
+                            } finally {
+                                accountState.loading = false;
+                                renderAccountModalContent();
+                            }
+                        });
+                        btnRow.appendChild(approveBtn);
+                    }
+                    if (reqItem.status !== "rejected") {
+                        const rejectBtn = document.createElement("button");
+                        rejectBtn.type = "button";
+                        rejectBtn.className = "polar-reject-btn";
+                        rejectBtn.textContent = reqItem.status === "approved" ? "利用停止" : "却下";
+                        rejectBtn.disabled = accountState.loading;
+                        rejectBtn.addEventListener("click", async () => {
+                            accountState.loading = true;
+                            renderAccountModalContent();
+                            try {
+                                const res = await callAccountApi("admin_review_request", {
+                                    targetSub: reqItem.sub,
+                                    decision: "rejected",
+                                });
+                                if (res?.ok) {
+                                    accountState.pendingCount = Number(res.pendingCount || 0);
+                                    const listRes = await callAccountApi("admin_list_requests");
+                                    accountState.adminRequests = Array.isArray(listRes?.requests) ? listRes.requests : [];
+                                    updateAccountUiBadges();
+                                }
+                            } finally {
+                                accountState.loading = false;
+                                renderAccountModalContent();
+                            }
+                        });
+                        btnRow.appendChild(rejectBtn);
+                    }
+
+                    rowCard.appendChild(topRow);
+                    rowCard.appendChild(reasonP);
+                    rowCard.appendChild(btnRow);
+                    list.appendChild(rowCard);
+                }
+                adminSection.appendChild(list);
+            }
+            card.appendChild(adminSection);
+            return;
+        }
+
+        // 会話履歴一覧タブ
+        const historySection = document.createElement("div");
+        historySection.className = "polar-account-section";
+
+        const newConvBtn = document.createElement("button");
+        newConvBtn.type = "button";
+        newConvBtn.className = "polar-primary-btn";
+        newConvBtn.textContent = "新しい会話を始める";
+        newConvBtn.disabled = isSending;
+        newConvBtn.addEventListener("click", () => {
+            if (!chatRefs || isSending) return;
+            clearPendingEditState({ restoreDraft: false });
+            chatHistory = [];
+            santaThoughtNotes = [];
+            activeCacheBars = [];
+            turnDomRows = new Map();
+            editTurnButtons = [];
+            deleteTurnButtons = [];
+            nextTurnId = 1;
+            currentConversationId = null;
+            chatRefs.messages.replaceChildren(chatRefs.welcomeRow);
+            updateCounterAndButton();
+            chatRefs.accountModal.hidden = true;
+            chatRefs.input.focus();
+        });
+        historySection.appendChild(newConvBtn);
+
+        if (accountState.conversations.length === 0) {
+            const emptyHist = document.createElement("p");
+            emptyHist.className = "polar-account-muted";
+            emptyHist.textContent = "まだ保存された会話はありません。メッセージを送信すると自動で保存されます。";
+            historySection.appendChild(emptyHist);
+        } else {
+            const convList = document.createElement("div");
+            convList.className = "polar-conv-list";
+            for (const conv of accountState.conversations) {
+                const row = document.createElement("div");
+                row.className = `polar-conv-item${conv.id === currentConversationId ? " polar-conv-item--active" : ""}`;
+
+                const openBtn = document.createElement("button");
+                openBtn.type = "button";
+                openBtn.className = "polar-conv-item__open";
+                const titleEl = document.createElement("span");
+                titleEl.className = "polar-conv-item__title";
+                titleEl.textContent = conv.title;
+                const metaEl = document.createElement("span");
+                metaEl.className = "polar-conv-item__meta";
+                const dateStr = conv.updatedAt ? conv.updatedAt.slice(0, 10) : "";
+                metaEl.textContent = `${dateStr} ・ ${conv.messageCount}件`;
+                openBtn.appendChild(titleEl);
+                openBtn.appendChild(metaEl);
+                openBtn.disabled = accountState.loading || isSending;
+                openBtn.addEventListener("click", () => {
+                    void loadSavedConversationIntoChat(conv.id);
+                });
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "polar-conv-item__delete";
+                delBtn.setAttribute("aria-label", "保存履歴を削除");
+                delBtn.appendChild(buildUiIconSvg("trash-erase", "ui-icon--sm"));
+                delBtn.disabled = accountState.loading;
+                delBtn.addEventListener("click", () => {
+                    void deleteSavedConversationById(conv.id);
+                });
+
+                row.appendChild(openBtn);
+                row.appendChild(delBtn);
+                convList.appendChild(row);
+            }
+            historySection.appendChild(convList);
+        }
+
+        card.appendChild(historySection);
     }
 
     // =========================================================================
