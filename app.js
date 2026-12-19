@@ -47,7 +47,10 @@
         noticeText: "",
     };
     let gsiScriptRequested = false;
-    let gsiInitializedClientId = "";
+    let gsiInitializedKey = "";
+    let gsiAuthMode = "popup";
+    let pendingRedirectTicket = "";
+    let pendingRedirectError = "";
 
     // 認証ゲート要素
     const polarShell = document.getElementById("polar-shell");
@@ -3670,6 +3673,16 @@
             passwordInput.value = "";
             mountChatWorkspace(bundle.workspaceConfig);
             if (triggerChristmasSparkleBurst) triggerChristmasSparkleBurst();
+            if (pendingRedirectTicket) {
+                const ticket = pendingRedirectTicket;
+                pendingRedirectTicket = "";
+                void completeRedirectTicketLogin(ticket);
+            } else if (pendingRedirectError) {
+                const errReason = pendingRedirectError;
+                pendingRedirectError = "";
+                accountState.errorText = `Googleログインリダイレクトでエラーが発生しました（${errReason}）。`;
+                openAccountModal();
+            }
         } catch (error) {
             authError.textContent = error instanceof Error ? error.message : "認証に失敗しました。";
             authError.hidden = false;
@@ -4242,7 +4255,7 @@
             ...(accountState.accountToken ? { accountToken: accountState.accountToken } : {}),
             ...payload,
         });
-        const response = await fetch(WORKER_ENDPOINT, {
+        const response = await fetch(WORKER_URL, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -4261,9 +4274,8 @@
         }
         const data = await response.json();
         if (!data?.encrypted || !data?.iv || !data?.ciphertext) {
-            throw new Error(data?.error || "ACCOUNT_API_ERROR");
+            throw new Error(data?.error || `HTTP_${response.status}`);
         }
-        resetIdleTimer();
         const decrypted = await decryptJsonPayload(authSession.aesKey, data.iv, data.ciphertext);
         if (decrypted?.code === "ACCOUNT_AUTH_EXPIRED") {
             accountState.accountToken = null;
@@ -4463,47 +4475,107 @@
         }
     }
 
+    async function applyCompletedAccountLogin(res) {
+        if (!res?.ok || !res?.user) {
+            const detail = res?.reason ? ` (${res.reason})` : "";
+            accountState.errorText = `${res?.error || "Googleログインの確認に失敗しました。"}${detail}`;
+            return false;
+        }
+        accountState.accountToken = res.accountToken;
+        accountState.user = res.user;
+        accountState.pendingCount = Number(res.pendingCount || 0);
+        accountState.activeTab = "history";
+        if (res.user.status === "approved") {
+            const listRes = await callAccountApi("list_conversations");
+            accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
+            if (res.user.isAdmin) {
+                const adminRes = await callAccountApi("admin_list_requests");
+                accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
+            }
+            if (chatHistory.length > 0) {
+                void scheduleSaveCurrentConversation();
+            }
+        }
+        updateAccountUiBadges();
+        return true;
+    }
+
     async function handleGoogleCredentialResponse(response) {
         const idToken = response?.credential;
-        if (!idToken) return;
+        if (!idToken) {
+            accountState.errorText = "Googleから認証情報を受け取れませんでした。ブラウザのポップアップ許可または「リダイレクト方式」をお試しください。";
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+            return;
+        }
         accountState.loading = true;
         accountState.errorText = "";
         accountState.noticeText = "";
-        renderAccountModalContent();
+        if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+            renderAccountModalContent();
+        }
         try {
             const res = await callAccountApi("google_login", { idToken });
-            if (!res?.ok || !res?.user) {
-                accountState.errorText = res?.error || "Googleログインの確認に失敗しました。";
-                return;
-            }
-            accountState.accountToken = res.accountToken;
-            accountState.user = res.user;
-            accountState.pendingCount = Number(res.pendingCount || 0);
-            accountState.activeTab = "history";
-            if (res.user.status === "approved") {
-                const listRes = await callAccountApi("list_conversations");
-                accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
-                if (res.user.isAdmin) {
-                    const adminRes = await callAccountApi("admin_list_requests");
-                    accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
-                }
-                if (chatHistory.length > 0) {
-                    void scheduleSaveCurrentConversation();
-                }
-            }
-            updateAccountUiBadges();
+            await applyCompletedAccountLogin(res);
         } catch (err) {
             if (err?.code === "AUTH_EXPIRED") {
                 lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
                 return;
             }
-            accountState.errorText = "ログイン通信中にエラーが発生しました。";
+            const errDetail = err instanceof Error && err.message ? err.message : "unknown";
+            accountState.errorText = `ログイン通信中にエラーが発生しました（${errDetail}）。`;
         } finally {
             accountState.loading = false;
             if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
                 renderAccountModalContent();
             }
         }
+    }
+
+    function handleGoogleInitError(err) {
+        const errType = String(err?.type || "unknown");
+        if (errType === "popup_closed") {
+            accountState.errorText = "Googleログイン画面が途中で閉じられました。もう一度お試しいただくか、下の「画面リダイレクト方式」をお試しください。";
+        } else if (errType === "popup_failed_to_open") {
+            accountState.errorText = "ブラウザによりポップアップがブロックされました。下の「画面リダイレクト方式に切替」からログインしてください。";
+        } else {
+            accountState.errorText = `Googleログインの起動エラーが発生しました（${errType}）。下の「画面リダイレクト方式」もお試しいただけます。`;
+        }
+        if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+            renderAccountModalContent();
+        }
+    }
+
+    async function completeRedirectTicketLogin(ticket) {
+        if (!ticket || !authSession.token || !authSession.aesKey) return;
+        openAccountModal();
+        accountState.loading = true;
+        accountState.errorText = "";
+        renderAccountModalContent();
+        try {
+            const res = await callAccountApi("exchange_login_ticket", { ticket });
+            await applyCompletedAccountLogin(res);
+        } catch (err) {
+            if (err?.code === "AUTH_EXPIRED") {
+                lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
+                return;
+            }
+            const errDetail = err instanceof Error && err.message ? err.message : "unknown";
+            accountState.errorText = `リダイレクトログインの完了処理に失敗しました（${errDetail}）。`;
+        } finally {
+            accountState.loading = false;
+            if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
+                renderAccountModalContent();
+            }
+        }
+    }
+
+    function switchGoogleSignInMode(nextMode) {
+        gsiAuthMode = nextMode === "redirect" ? "redirect" : "popup";
+        gsiInitializedKey = "";
+        accountState.errorText = "";
+        renderAccountModalContent();
     }
 
     async function refreshAccountStatusAndLists() {
@@ -4581,12 +4653,25 @@
         }
         const mountBtn = () => {
             if (!window.google?.accounts?.id) return false;
-            if (gsiInitializedClientId !== googleClientIdConfig) {
-                window.google.accounts.id.initialize({
-                    client_id: googleClientIdConfig,
-                    callback: handleGoogleCredentialResponse,
-                });
-                gsiInitializedClientId = googleClientIdConfig;
+            const desiredKey = `${googleClientIdConfig}:${gsiAuthMode}`;
+            if (gsiInitializedKey !== desiredKey) {
+                if (gsiAuthMode === "redirect") {
+                    window.google.accounts.id.initialize({
+                        client_id: googleClientIdConfig,
+                        ux_mode: "redirect",
+                        login_uri: `${WORKER_URL}/auth/google/callback`,
+                        use_fedcm_for_button: true,
+                    });
+                } else {
+                    window.google.accounts.id.initialize({
+                        client_id: googleClientIdConfig,
+                        ux_mode: "popup",
+                        callback: handleGoogleCredentialResponse,
+                        use_fedcm_for_button: true,
+                        error_callback: handleGoogleInitError,
+                    });
+                }
+                gsiInitializedKey = desiredKey;
             }
             slotEl.replaceChildren();
             window.google.accounts.id.renderButton(slotEl, {
@@ -4673,13 +4758,36 @@
             gsiFrame.className = "polar-gsi-frame";
             const gsiTitle = document.createElement("span");
             gsiTitle.className = "polar-gsi-frame__label";
-            gsiTitle.textContent = "北極クラウド保存・承認制ログイン";
+            gsiTitle.textContent =
+                gsiAuthMode === "redirect"
+                    ? "画面リダイレクト方式でログイン（Googleへ移動）"
+                    : "北極クラウド保存・承認制ログイン";
             const gsiSlot = document.createElement("div");
             gsiSlot.id = "google-signin-btn-slot";
             gsiSlot.className = "polar-gsi-slot";
             gsiFrame.appendChild(gsiTitle);
             gsiFrame.appendChild(gsiSlot);
             guestCard.appendChild(gsiFrame);
+
+            const modeBox = document.createElement("div");
+            modeBox.className = "polar-login-mode-box";
+            const modeToggleBtn = document.createElement("button");
+            modeToggleBtn.type = "button";
+            modeToggleBtn.className = "polar-mode-switch-btn";
+            if (gsiAuthMode === "redirect") {
+                modeToggleBtn.textContent = "標準ポップアップ方式に戻す";
+                modeToggleBtn.addEventListener("click", () => switchGoogleSignInMode("popup"));
+                const redirectNote = document.createElement("p");
+                redirectNote.className = "polar-account-muted";
+                redirectNote.textContent = `※リダイレクト方式を使う場合は Google Cloud の「承認済みのリダイレクト URI」に ${WORKER_URL}/auth/google/callback を登録してください（戻り後に安全のためパスワードを1回再入力して完了します）。`;
+                modeBox.appendChild(modeToggleBtn);
+                modeBox.appendChild(redirectNote);
+            } else {
+                modeToggleBtn.textContent = "ポップアップが開かない時は「リダイレクト方式」に切替";
+                modeToggleBtn.addEventListener("click", () => switchGoogleSignInMode("redirect"));
+                modeBox.appendChild(modeToggleBtn);
+            }
+            guestCard.appendChild(modeBox);
 
             card.appendChild(guestCard);
             renderGoogleSignInSlot(gsiSlot);
@@ -5043,5 +5151,37 @@
         unlockForm.addEventListener("submit", handleUnlock);
     }
 
+    function restoreSessionAfterRedirectIfPresent() {
+        let hashTicket = "";
+        let hashError = "";
+        try {
+            if (typeof location !== "undefined" && typeof location.hash === "string" && location.hash) {
+                const rawHash = location.hash.replace(/^#/, "");
+                const params = new URLSearchParams(rawHash);
+                if (params.has("santa_login") || params.has("santa_login_error")) {
+                    hashTicket = String(params.get("santa_login") || "").trim();
+                    hashError = String(params.get("santa_login_error") || "").trim();
+                    if (typeof history !== "undefined" && typeof history.replaceState === "function") {
+                        history.replaceState(null, "", `${location.pathname || ""}${location.search || ""}`);
+                    }
+                }
+            }
+        } catch {
+            // ignore URL parsing error
+        }
+
+        if (hashTicket) {
+            pendingRedirectTicket = hashTicket;
+            if (authError) {
+                authError.textContent = "Googleログインが完了しました。北極扉のパスワードを入力するとログインを続行します。";
+                authError.hidden = false;
+            }
+        } else if (hashError && authError) {
+            authError.textContent = `Googleログインエラーが返されました（${hashError}）。`;
+            authError.hidden = false;
+        }
+    }
+
     initWinterCanvas();
+    restoreSessionAfterRedirectIfPresent();
 })();

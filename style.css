@@ -2698,3 +2698,29 @@ body {
     background: rgba(190, 18, 60, 0.2);
     color: #ffe4e6;
 }
+
+.polar-login-mode-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.polar-mode-switch-btn {
+    appearance: none;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(147, 197, 253, 0.34);
+    background: rgba(56, 189, 248, 0.1);
+    color: #bae6fd;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.polar-mode-switch-btn:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(147, 197, 253, 0.56);
+}
