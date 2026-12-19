@@ -35,13 +35,14 @@
     let triggerChristmasSparkleBurst = null;
     let googleClientIdConfig = "";
     let currentConversationId = null;
+    let currentConversationOwnerSub = null;
+    let cachedGuestDeviceId = "";
+    let activeBanInfo = null;
+    let banCountdownTimer = null;
     let accountState = {
         accountToken: null,
         user: null,
-        pendingCount: 0,
         conversations: [],
-        adminRequests: [],
-        activeTab: "history",
         loading: false,
         errorText: "",
         noticeText: "",
@@ -51,6 +52,88 @@
     let gsiAuthMode = "popup";
     let pendingRedirectTicket = "";
     let pendingRedirectError = "";
+
+    function generateFallbackGuestDeviceId() {
+        if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+            return `dev_${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
+        }
+        return `dev_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
+    }
+
+    async function resolveOrCreateGuestDeviceId() {
+        if (cachedGuestDeviceId) return cachedGuestDeviceId;
+        if (typeof window === "undefined" || typeof window.indexedDB === "undefined") {
+            cachedGuestDeviceId = generateFallbackGuestDeviceId();
+            return cachedGuestDeviceId;
+        }
+        try {
+            const id = await new Promise((resolve) => {
+                const timer = setTimeout(() => resolve(""), 900);
+                try {
+                    const req = window.indexedDB.open("santa_polar_identity", 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains("device")) {
+                            db.createObjectStore("device");
+                        }
+                    };
+                    req.onerror = () => {
+                        clearTimeout(timer);
+                        resolve("");
+                    };
+                    req.onsuccess = () => {
+                        const db = req.result;
+                        try {
+                            const tx = db.transaction("device", "readwrite");
+                            const store = tx.objectStore("device");
+                            const getReq = store.get("id");
+                            getReq.onsuccess = () => {
+                                const existing = typeof getReq.result === "string" ? getReq.result.trim() : "";
+                                if (/^[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+                                    clearTimeout(timer);
+                                    try { db.close(); } catch {}
+                                    resolve(existing);
+                                    return;
+                                }
+                                const fresh = generateFallbackGuestDeviceId();
+                                const putReq = store.put(fresh, "id");
+                                putReq.onsuccess = () => {
+                                    clearTimeout(timer);
+                                    try { db.close(); } catch {}
+                                    resolve(fresh);
+                                };
+                                putReq.onerror = () => {
+                                    clearTimeout(timer);
+                                    try { db.close(); } catch {}
+                                    resolve(fresh);
+                                };
+                            };
+                            getReq.onerror = () => {
+                                clearTimeout(timer);
+                                try { db.close(); } catch {}
+                                resolve("");
+                            };
+                        } catch {
+                            clearTimeout(timer);
+                            try { db.close(); } catch {}
+                            resolve("");
+                        }
+                    };
+                } catch {
+                    clearTimeout(timer);
+                    resolve("");
+                }
+            });
+            cachedGuestDeviceId = id || generateFallbackGuestDeviceId();
+        } catch {
+            cachedGuestDeviceId = generateFallbackGuestDeviceId();
+        }
+        return cachedGuestDeviceId;
+    }
+
+    function isWorkspaceReadOnlyLocked() {
+        return Boolean(activeBanInfo?.blocked);
+    }
 
     // 認証ゲート要素
     const polarShell = document.getElementById("polar-shell");
@@ -1089,10 +1172,44 @@
                 svg.appendChild(createSvgElement("path", { d: "M12 3.5l7 3v5c0 4.2-2.9 7.5-7 9-4.1-1.5-7-4.8-7-9v-5Z" }));
                 svg.appendChild(createSvgElement("path", { d: "M9.5 12l1.8 1.8 3.4-3.6" }));
                 break;
+            case "snow-lock":
+                svg.appendChild(createSvgElement("path", { d: "M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" }));
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "3.2", fill: "#0b1a36" }));
+                break;
+            case "naughty-seal":
+                svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "8.5" }));
+                svg.appendChild(createSvgElement("path", { d: "M8.2 8.2l7.6 7.6M15.8 8.2l-7.6 7.6" }));
+                break;
+            case "warning-shield":
+                svg.appendChild(createSvgElement("path", { d: "M12 3.5l7 3v5c0 4.2-2.9 7.5-7 9-4.1-1.5-7-4.8-7-9v-5Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 8.5v4.5M12 16v.2" }));
+                break;
             default:
                 svg.appendChild(createSvgElement("circle", { cx: "12", cy: "12", r: "6" }));
                 break;
         }
+        return svg;
+    }
+
+    function buildCinematicBanCrestSvg(banType) {
+        const svg = createSvgElement("svg", {
+            viewBox: "0 0 80 80",
+            fill: "none",
+            class: "polar-ban-crest-svg",
+            "aria-hidden": "true",
+        });
+        if (banType === "perm_ban") {
+            svg.appendChild(createSvgElement("circle", { cx: "40", cy: "40", r: "32", stroke: "#fb7185", "stroke-width": "2.4", fill: "rgba(159, 18, 57, 0.35)" }));
+            svg.appendChild(createSvgElement("circle", { cx: "40", cy: "40", r: "25", stroke: "#fde047", "stroke-width": "1.2", "stroke-dasharray": "4 3" }));
+            svg.appendChild(createSvgElement("path", { d: "M27 27l26 26M53 27L27 53", stroke: "#fda4af", "stroke-width": "3.4", "stroke-linecap": "round" }));
+            svg.appendChild(createSvgElement("path", { d: "M40 12l2.5 5 5 2.5-5 2.5-2.5 5-2.5-5-5-2.5 5-2.5Z", fill: "#fde047" }));
+            return svg;
+        }
+        svg.appendChild(createSvgElement("path", { d: "M40 8v64M12 24l56 32M68 24L12 56", stroke: "#7dd3fc", "stroke-width": "2.4", "stroke-linecap": "round" }));
+        svg.appendChild(createSvgElement("path", { d: "M33 14l7 6 7-6M33 66l7-6 7 6M15 32l8-2-2-8M65 48l-8 2 2 8", stroke: "#bae6fd", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round" }));
+        svg.appendChild(createSvgElement("rect", { x: "30", y: "34", width: "20", height: "16", rx: "4", fill: "#0c2342", stroke: "#e0f2fe", "stroke-width": "2.2" }));
+        svg.appendChild(createSvgElement("path", { d: "M34 34v-4a6 6 0 0 1 12 0v4", stroke: "#e0f2fe", "stroke-width": "2.2", "stroke-linecap": "round" }));
+        svg.appendChild(createSvgElement("circle", { cx: "40", cy: "42", r: "2.2", fill: "#7dd3fc" }));
         return svg;
     }
 
@@ -1999,7 +2116,7 @@
         row.className = `msg-row ${sender === "user" ? "msg-row--user" : "msg-row--bot"}`;
 
         const bubble = document.createElement("div");
-        bubble.className = "msg-bubble";
+        bubble.className = meta.isSafetyWarning ? "msg-bubble msg-bubble--safety-warning" : "msg-bubble";
 
         let tagEl = null;
         let qBarEl = null;
@@ -2057,6 +2174,18 @@
                 qBarEl.hidden = true;
             }
             bubble.appendChild(qBarEl);
+
+            if (meta.isSafetyWarning && meta.warningInfo) {
+                const warnPill = document.createElement("div");
+                warnPill.className = "msg-warning-pill";
+                setIconLabel(
+                    warnPill,
+                    "warning-shield",
+                    `警告 ${meta.warningInfo.warningCount}/${meta.warningInfo.maxWarnings} 回目（あと${meta.warningInfo.remaining}回で凍結）`,
+                    "ui-icon--sm"
+                );
+                bubble.appendChild(warnPill);
+            }
         }
 
         const body = document.createElement("p");
@@ -2261,13 +2390,14 @@
             let refreshBtnRef = null;
             const actionButtons = [];
             const lockBarButtons = (locked) => {
+                const effectiveLocked = locked || isWorkspaceReadOnlyLocked();
                 for (const btn of actionButtons) {
                     if (btn.dataset.completed === "true") {
                         btn.disabled = true;
                     } else if (btn === refreshBtnRef && !webSearchEnabled) {
                         btn.disabled = true;
                     } else {
-                        btn.disabled = locked;
+                        btn.disabled = effectiveLocked;
                     }
                 }
             };
@@ -2283,7 +2413,7 @@
                 isRefreshAction = false,
                 buildVariant,
             }) => {
-                if (button.disabled || isSending || !authSession.token || !authSession.aesKey) {
+                if (button.disabled || isSending || isWorkspaceReadOnlyLocked() || !authSession.token || !authSession.aesKey) {
                     return;
                 }
                 isSending = true;
@@ -2329,9 +2459,12 @@
                             };
                         }
                     }
+                    const deviceId = await resolveOrCreateGuestDeviceId();
                     const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
                         history: activeHistoryForTurn,
                         judgment: activeJudgmentForTurn,
+                        ...(accountState.accountToken ? { accountToken: accountState.accountToken } : {}),
+                        ...(deviceId ? { deviceId } : {}),
                         ...(meta.refreshContext?.clientLocation
                             ? { clientLocation: meta.refreshContext.clientLocation }
                             : {}),
@@ -2363,6 +2496,21 @@
                     const remainingDwell = 650 - (performance.now() - animStartedAt);
                     if (remainingDwell > 0) {
                         await new Promise((resolve) => setTimeout(resolve, remainingDwell));
+                    }
+
+                    if (refreshed.banned && refreshed.banInfo) {
+                        applyBanLockoutState(refreshed.banInfo, { showOverlay: true });
+                        return;
+                    }
+                    if (refreshed.warningBlocked) {
+                        appendMessageBubble(refreshed.replyText, "bot", {
+                            badge: "安全警告",
+                            badgeIcon: "warning-shield",
+                            isSafetyWarning: true,
+                            warningInfo: refreshed.warningInfo,
+                        });
+                        setIconLabel(button, failIcon, "安全警告により制限されました", "ui-icon--sm");
+                        return;
                     }
 
                     const newReply = refreshed.replyText;
@@ -2904,7 +3052,7 @@
     }
 
     function deleteConversationTurn(turnId) {
-        if (isSending || typeof turnId !== "number") return;
+        if (isSending || isWorkspaceReadOnlyLocked() || typeof turnId !== "number") return;
         if (pendingEditState && pendingEditState.turnId === turnId) {
             clearPendingEditState({ restoreDraft: false });
         }
@@ -2939,7 +3087,7 @@
     }
 
     function editAndRetryTurn(turnId, originalText) {
-        if (isSending || typeof turnId !== "number" || !chatRefs) return;
+        if (isSending || isWorkspaceReadOnlyLocked() || typeof turnId !== "number" || !chatRefs) return;
         const prevDraft = pendingEditState ? pendingEditState.prevDraft : chatRefs.input.value;
         if (pendingEditState) {
             setTurnEditingHighlight(pendingEditState.turnId, false);
@@ -2964,14 +3112,15 @@
     }
 
     function syncDeleteTurnButtons() {
+        const disabled = isSending || isWorkspaceReadOnlyLocked();
         for (const entry of editTurnButtons) {
             if (entry.btn) {
-                entry.btn.disabled = isSending;
+                entry.btn.disabled = disabled;
             }
         }
         for (const entry of deleteTurnButtons) {
             if (entry.btn) {
-                entry.btn.disabled = isSending;
+                entry.btn.disabled = disabled;
             }
         }
     }
@@ -2990,12 +3139,18 @@
     }
 
     function syncActiveRefreshButtons() {
+        const locked = isWorkspaceReadOnlyLocked();
         for (const entry of activeCacheBars) {
+            if (entry.rethinkBtn && entry.rethinkBtn.parentNode && entry.rethinkBtn.dataset.completed !== "true") {
+                entry.rethinkBtn.disabled = isSending || locked;
+            }
             const btn = entry.refreshBtn;
             if (!btn || !btn.parentNode || btn.dataset.completed === "true") {
                 continue;
             }
-            if (webSearchEnabled) {
+            if (locked) {
+                btn.disabled = true;
+            } else if (webSearchEnabled) {
                 btn.disabled = isSending;
                 setIconLabel(
                     btn,
@@ -3048,16 +3203,21 @@
             chatRefs.counter.classList.add("char-counter--warn");
         }
 
+        const locked = isWorkspaceReadOnlyLocked();
         const trimmed = chatRefs.input.value.trim();
-        chatRefs.sendButton.disabled = isSending || trimmed.length === 0 || len > MAX_INPUT_LENGTH;
+        chatRefs.input.disabled = isSending || locked;
+        chatRefs.input.placeholder = locked
+            ? "現在利用制限・凍結中のため送信できません（過去の会話のみ閲覧できます）"
+            : "サンタさんへの想いや質問をどうぞ";
+        chatRefs.sendButton.disabled = locked || isSending || trimmed.length === 0 || len > MAX_INPUT_LENGTH;
         if (chatRefs.searchToggleButton) {
-            chatRefs.searchToggleButton.disabled = isSending;
+            chatRefs.searchToggleButton.disabled = locked || isSending;
         }
         if (chatRefs.resetButton) {
-            chatRefs.resetButton.disabled = isSending || chatHistory.length === 0;
+            chatRefs.resetButton.disabled = locked || isSending || chatHistory.length === 0;
         }
         if (chatRefs.editCancelButton) {
-            chatRefs.editCancelButton.disabled = isSending;
+            chatRefs.editCancelButton.disabled = locked || isSending;
         }
         if (chatRefs.historyCounter) {
             const activeTurns = Math.floor(buildRecentHistoryForApi(chatHistory).length / 2);
@@ -3065,6 +3225,7 @@
             chatRefs.historyCounter.textContent = `履歴 ${activeTurns}/${maxTurns}`;
         }
         syncDeleteTurnButtons();
+        syncActiveRefreshButtons();
     }
 
     function buildRecentHistoryForApi(sourceHistory) {
@@ -3244,7 +3405,7 @@
                 chip.className = "quick-chip";
                 chip.textContent = q;
                 chip.addEventListener("click", () => {
-                    if (isSending || !chatRefs) return;
+                    if (isSending || isWorkspaceReadOnlyLocked() || !chatRefs) return;
                     clearPendingEditState({ restoreDraft: false });
                     chatRefs.input.value = q.slice(0, MAX_INPUT_LENGTH);
                     autoResizeTextarea();
@@ -3256,8 +3417,36 @@
             welcomeBubble.appendChild(chips);
         }
 
+        const privacyNote = document.createElement("p");
+        privacyNote.className = "welcome-privacy-note";
+        privacyNote.textContent = "※スパム・不正防止のため、直近の送信と暗号化端末識別子が管理者により確認・制限される場合があります。";
+        welcomeBubble.appendChild(privacyNote);
+
         welcomeRow.appendChild(welcomeBubble);
         messages.appendChild(welcomeRow);
+
+        const banBanner = document.createElement("div");
+        banBanner.id = "polar-ban-banner";
+        banBanner.className = "polar-ban-banner";
+        banBanner.hidden = true;
+        const banBannerInfo = document.createElement("div");
+        banBannerInfo.className = "polar-ban-banner__info";
+        banBannerInfo.appendChild(buildUiIconSvg("snow-lock", "ui-icon--sm"));
+        const banBannerLabel = document.createElement("span");
+        banBannerLabel.textContent = "制限中（過去の会話のみ閲覧可能）";
+        banBannerInfo.appendChild(banBannerLabel);
+        const banBannerBtn = document.createElement("button");
+        banBannerBtn.type = "button";
+        banBannerBtn.className = "polar-ban-banner__btn";
+        banBannerBtn.textContent = "詳細・復活申請";
+        banBannerBtn.addEventListener("click", () => {
+            if (activeBanInfo?.blocked && chatRefs?.banOverlay) {
+                renderBanOverlayCard();
+                chatRefs.banOverlay.hidden = false;
+            }
+        });
+        banBanner.appendChild(banBannerInfo);
+        banBanner.appendChild(banBannerBtn);
 
         // コンポーザー
         const composer = document.createElement("div");
@@ -3388,15 +3577,47 @@
             }
         });
 
+        const banOverlay = document.createElement("div");
+        banOverlay.id = "polar-ban-overlay";
+        banOverlay.className = "polar-ban-overlay";
+        banOverlay.hidden = true;
+        banOverlay.setAttribute("role", "dialog");
+        banOverlay.setAttribute("aria-modal", "true");
+        banOverlay.setAttribute("aria-label", "利用制限・凍結のお知らせ");
+
+        const banFx = document.createElement("div");
+        banFx.className = "polar-ban-stage-fx";
+        const sweep = document.createElement("div");
+        sweep.className = "polar-ban-sweep";
+        const frostSvg = createSvgElement("svg", {
+            viewBox: "0 0 800 500",
+            fill: "none",
+            class: "polar-ban-frost-svg",
+            "aria-hidden": "true",
+        });
+        frostSvg.appendChild(createSvgElement("path", { d: "M0 0L210 140L320 95M800 0L590 155L475 110", stroke: "#bae6fd", "stroke-width": "1.6", class: "polar-ban-frost-line" }));
+        frostSvg.appendChild(createSvgElement("path", { d: "M0 500L235 355L345 395M800 500L565 345L450 385", stroke: "#bae6fd", "stroke-width": "1.6", class: "polar-ban-frost-line polar-ban-frost-line--delay" }));
+        banFx.appendChild(sweep);
+        banFx.appendChild(frostSvg);
+
+        const banOverlayCard = document.createElement("div");
+        banOverlayCard.className = "polar-ban-card";
+        banOverlay.appendChild(banFx);
+        banOverlay.appendChild(banOverlayCard);
+
         workspace.appendChild(header);
+        workspace.appendChild(banBanner);
         workspace.appendChild(messages);
         workspace.appendChild(composer);
         workspace.appendChild(accountModal);
+        workspace.appendChild(banOverlay);
 
         chatMount.appendChild(workspace);
 
         googleClientIdConfig = String(workspaceConfig?.googleClientId || "").trim();
         currentConversationId = null;
+        currentConversationOwnerSub = null;
+        activeBanInfo = null;
 
         chatRefs = {
             messages,
@@ -3410,6 +3631,10 @@
             accountButton: accountBtn,
             accountModal,
             accountModalCard,
+            banBanner,
+            banBannerLabel,
+            banOverlay,
+            banOverlayCard,
             editBanner,
             editBannerText,
             editCancelButton: editCancelBtn,
@@ -3423,18 +3648,8 @@
         });
 
         resetBtn.addEventListener("click", () => {
-            if (isSending || !chatRefs) return;
-            clearPendingEditState({ restoreDraft: false });
-            chatHistory = [];
-            santaThoughtNotes = [];
-            activeCacheBars = [];
-            turnDomRows = new Map();
-            editTurnButtons = [];
-            deleteTurnButtons = [];
-            nextTurnId = 1;
-            currentConversationId = null;
-            chatRefs.messages.replaceChildren(welcomeRow);
-            updateCounterAndButton();
+            if (isSending || isWorkspaceReadOnlyLocked() || !chatRefs) return;
+            clearActiveChatWorkspaceView({ preserveOwner: true });
             chatRefs.input.focus();
         });
 
@@ -3444,7 +3659,7 @@
         updateSearchToggleUi();
 
         searchToggleBtn.addEventListener("click", () => {
-            if (isSending) return;
+            if (isSending || isWorkspaceReadOnlyLocked()) return;
             webSearchEnabled = !webSearchEnabled;
             updateSearchToggleUi();
         });
@@ -3478,10 +3693,277 @@
         chatMount.hidden = false;
         polarShell.dataset.locked = "false";
         updateCounterAndButton();
-        textarea.focus();
+        if (workspaceConfig?.banInfo?.blocked) {
+            applyBanLockoutState(workspaceConfig.banInfo, { showOverlay: true });
+        } else {
+            textarea.focus();
+        }
+    }
+
+    function clearActiveChatWorkspaceView({ preserveOwner = false } = {}) {
+        clearPendingEditState({ restoreDraft: false });
+        chatHistory = [];
+        santaThoughtNotes = [];
+        activeCacheBars = [];
+        turnDomRows = new Map();
+        editTurnButtons = [];
+        deleteTurnButtons = [];
+        nextTurnId = 1;
+        currentConversationId = null;
+        if (!preserveOwner) {
+            currentConversationOwnerSub = isApprovedAccountActive() ? accountState.user.sub : null;
+        }
+        if (chatRefs?.messages && chatRefs?.welcomeRow) {
+            chatRefs.messages.replaceChildren(chatRefs.welcomeRow);
+        }
+        updateCounterAndButton();
+    }
+
+    function formatBanRemainingClock(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        if (hrs > 0) {
+            return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        }
+        return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+    }
+
+    function renderBanOverlayCard() {
+        if (!chatRefs?.banOverlay || !chatRefs?.banOverlayCard || !activeBanInfo?.blocked) return;
+        const info = activeBanInfo;
+        const overlay = chatRefs.banOverlay;
+        const card = chatRefs.banOverlayCard;
+        overlay.dataset.banKind = info.banType || "freeze";
+        card.replaceChildren();
+
+        const crestWrap = document.createElement("div");
+        crestWrap.className = "polar-ban-crest-wrap";
+        const crestRing = document.createElement("div");
+        crestRing.className = "polar-ban-crest-ring";
+        crestWrap.appendChild(crestRing);
+        crestWrap.appendChild(buildCinematicBanCrestSvg(info.banType));
+        card.appendChild(crestWrap);
+
+        const stamp = document.createElement("div");
+        stamp.className = "polar-ban-stamp";
+        stamp.textContent = info.stageLabel || "利用制限・凍結中";
+        card.appendChild(stamp);
+
+        const title = document.createElement("h2");
+        title.className = "polar-ban-title";
+        title.textContent =
+            info.banType === "perm_ban"
+                ? "悪い子リスト封印（永久BAN）"
+                : info.banType === "freeze"
+                ? "アカウント・端末を凍結しました"
+                : "連続送信制限を発動しました";
+        card.appendChild(title);
+
+        const reasonP = document.createElement("p");
+        reasonP.className = "polar-ban-reason";
+        reasonP.textContent =
+            info.banReason ||
+            "ルール違反または短時間での連打が検知されたため、新しい送信・検索を停止しました。";
+        card.appendChild(reasonP);
+
+        if (info.banType === "temp_ban" && info.banUntil) {
+            const timerBox = document.createElement("div");
+            timerBox.className = "polar-ban-timer-box";
+            const timerLbl = document.createElement("span");
+            timerLbl.className = "polar-ban-timer-label";
+            timerLbl.textContent = "自動解除までの残り時間";
+            const timerVal = document.createElement("span");
+            timerVal.className = "polar-ban-timer-value";
+            const rem = Math.max(0, Date.parse(info.banUntil) - Date.now());
+            timerVal.textContent = rem > 0 ? formatBanRemainingClock(rem) : "00:00（解除確認できます）";
+            timerBox.appendChild(timerLbl);
+            timerBox.appendChild(timerVal);
+            card.appendChild(timerBox);
+            chatRefs.banTimerValueEl = timerVal;
+        } else {
+            chatRefs.banTimerValueEl = null;
+        }
+
+        const actionRow = document.createElement("div");
+        actionRow.className = "polar-ban-actions";
+
+        const readOnlyBtn = document.createElement("button");
+        readOnlyBtn.type = "button";
+        readOnlyBtn.className = "polar-account-ghost-btn";
+        readOnlyBtn.textContent = "過去の会話を見る（閲覧専用）";
+        readOnlyBtn.addEventListener("click", () => {
+            if (chatRefs?.banOverlay) chatRefs.banOverlay.hidden = true;
+        });
+        actionRow.appendChild(readOnlyBtn);
+
+        if (info.banType === "temp_ban") {
+            const recheckBtn = document.createElement("button");
+            recheckBtn.type = "button";
+            recheckBtn.className = "polar-primary-btn";
+            recheckBtn.textContent = "制限解除を再確認";
+            recheckBtn.addEventListener("click", async () => {
+                recheckBtn.disabled = true;
+                try {
+                    const res = await callAccountApi("check_ban_status");
+                    if (res?.ok && res.banInfo) {
+                        applyBanLockoutState(res.banInfo, { showOverlay: Boolean(res.banInfo.blocked) });
+                    }
+                } finally {
+                    recheckBtn.disabled = false;
+                }
+            });
+            actionRow.appendChild(recheckBtn);
+        }
+
+        card.appendChild(actionRow);
+
+        // 復活申請フォーム
+        const appealBox = document.createElement("div");
+        appealBox.className = "polar-ban-appeal-box";
+        const appealTitle = document.createElement("p");
+        appealTitle.className = "polar-ban-appeal-title";
+        appealTitle.textContent = "運営への復活申請";
+        appealBox.appendChild(appealTitle);
+
+        if (info.appealPending || !info.canAppeal) {
+            const sentMsg = document.createElement("p");
+            sentMsg.className = "polar-account-muted";
+            sentMsg.textContent = "復活申請は送信済みです。専用管理サイトでの確認結果をお待ちください。";
+            appealBox.appendChild(sentMsg);
+
+            const refreshAppealBtn = document.createElement("button");
+            refreshAppealBtn.type = "button";
+            refreshAppealBtn.className = "polar-mode-switch-btn";
+            refreshAppealBtn.textContent = "最新の承認状態を確認";
+            refreshAppealBtn.addEventListener("click", async () => {
+                refreshAppealBtn.disabled = true;
+                try {
+                    const res = await callAccountApi("check_ban_status");
+                    if (res?.ok && res.banInfo) {
+                        applyBanLockoutState(res.banInfo, { showOverlay: Boolean(res.banInfo.blocked) });
+                    }
+                } finally {
+                    refreshAppealBtn.disabled = false;
+                }
+            });
+            appealBox.appendChild(refreshAppealBtn);
+        } else {
+            const appealForm = document.createElement("form");
+            appealForm.className = "polar-request-form";
+            const appealInput = document.createElement("textarea");
+            appealInput.rows = 2;
+            appealInput.maxLength = 400;
+            appealInput.className = "polar-form-textarea";
+            appealInput.placeholder = "誤検知や反省内容など、管理者への復活申請メッセージ（4文字以上）";
+            const appealErr = document.createElement("p");
+            appealErr.className = "polar-account-alert polar-account-alert--error";
+            appealErr.hidden = true;
+            const appealSubmit = document.createElement("button");
+            appealSubmit.type = "submit";
+            appealSubmit.className = "polar-primary-btn";
+            appealSubmit.textContent = "運営に復活申請を送る";
+
+            appealForm.addEventListener("submit", async (evt) => {
+                evt.preventDefault();
+                const val = appealInput.value.trim();
+                if (val.length < 4) {
+                    appealErr.textContent = "申請理由は4文字以上で入力してください。";
+                    appealErr.hidden = false;
+                    return;
+                }
+                appealSubmit.disabled = true;
+                appealErr.hidden = true;
+                try {
+                    const res = await callAccountApi("submit_appeal", { reason: val });
+                    if (!res?.ok) {
+                        appealErr.textContent = res?.error || "復活申請の送信に失敗しました。";
+                        appealErr.hidden = false;
+                        appealSubmit.disabled = false;
+                        return;
+                    }
+                    if (res.banInfo) {
+                        applyBanLockoutState(res.banInfo, { showOverlay: true });
+                    }
+                } catch {
+                    appealErr.textContent = "通信中にエラーが発生しました。";
+                    appealErr.hidden = false;
+                    appealSubmit.disabled = false;
+                }
+            });
+
+            appealForm.appendChild(appealInput);
+            appealForm.appendChild(appealErr);
+            appealForm.appendChild(appealSubmit);
+            appealBox.appendChild(appealForm);
+        }
+        card.appendChild(appealBox);
+    }
+
+    function applyBanLockoutState(banInfo, { showOverlay = true } = {}) {
+        if (banCountdownTimer) {
+            clearInterval(banCountdownTimer);
+            banCountdownTimer = null;
+        }
+        activeBanInfo = banInfo && banInfo.blocked ? banInfo : null;
+        if (!chatRefs) return;
+
+        if (!activeBanInfo) {
+            if (chatRefs.banBanner) chatRefs.banBanner.hidden = true;
+            if (chatRefs.banOverlay) chatRefs.banOverlay.hidden = true;
+            updateAccountUiBadges();
+            updateCounterAndButton();
+            return;
+        }
+
+        clearPendingEditState({ restoreDraft: false });
+        updateAccountUiBadges();
+        updateCounterAndButton();
+
+        const syncCountdownText = () => {
+            if (!activeBanInfo || !chatRefs) return;
+            if (activeBanInfo.banType === "temp_ban" && activeBanInfo.banUntil) {
+                const rem = Math.max(0, Date.parse(activeBanInfo.banUntil) - Date.now());
+                const clockStr = formatBanRemainingClock(rem);
+                if (chatRefs.banTimerValueEl) {
+                    chatRefs.banTimerValueEl.textContent = rem > 0 ? clockStr : "00:00（解除確認できます）";
+                }
+                if (chatRefs.banBannerLabel) {
+                    chatRefs.banBannerLabel.textContent =
+                        rem > 0
+                            ? `${activeBanInfo.stageLabel} ・ 残り ${clockStr}（過去の会話のみ閲覧可能）`
+                            : "制限時間が終了しました（「詳細・復活申請」から解除確認できます）";
+                }
+                if (rem === 0 && banCountdownTimer) {
+                    clearInterval(banCountdownTimer);
+                    banCountdownTimer = null;
+                }
+            } else if (chatRefs.banBannerLabel) {
+                chatRefs.banBannerLabel.textContent = `${activeBanInfo.stageLabel || "凍結中"}（過去の会話のみ閲覧可能）`;
+            }
+        };
+
+        if (chatRefs.banBanner) {
+            chatRefs.banBanner.hidden = false;
+        }
+        syncCountdownText();
+        if (activeBanInfo.banType === "temp_ban" && activeBanInfo.banUntil) {
+            banCountdownTimer = setInterval(syncCountdownText, 1000);
+        }
+
+        if (showOverlay && chatRefs.banOverlay) {
+            renderBanOverlayCard();
+            chatRefs.banOverlay.hidden = false;
+        }
     }
 
     function lockWorkspace(noticeText) {
+        if (banCountdownTimer) {
+            clearInterval(banCountdownTimer);
+            banCountdownTimer = null;
+        }
+        activeBanInfo = null;
         chatHistory = [];
         santaThoughtNotes = [];
         authSession = { token: null, aesKey: null };
@@ -3495,13 +3977,11 @@
         nextTurnId = 1;
         cachedClientLocation = null;
         currentConversationId = null;
+        currentConversationOwnerSub = null;
         accountState = {
             accountToken: null,
             user: null,
-            pendingCount: 0,
             conversations: [],
-            adminRequests: [],
-            activeTab: "history",
             loading: false,
             errorText: "",
             noticeText: "",
@@ -3562,13 +4042,14 @@
         if (labelEl) labelEl.textContent = "認証・復号中...";
 
         const unlockOnce = async (timeoutMs) => {
+            const deviceId = await resolveOrCreateGuestDeviceId();
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort("UNLOCK_TIMEOUT"), timeoutMs);
             try {
                 const response = await fetch(WORKER_URL, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ action: "unlock", password }),
+                    body: JSON.stringify({ action: "unlock", password, ...(deviceId ? { deviceId } : {}) }),
                     signal: ctrl.signal,
                 });
                 if (response.status === 401) {
@@ -3816,6 +4297,10 @@
                 finalResult.ciphertext
             );
 
+            if (decrypted?.banned && decrypted?.banInfo) {
+                return { decrypted, replyText: "", banned: true, banInfo: decrypted.banInfo };
+            }
+
             const replyText = String(decrypted?.reply || "").trim();
             if (!replyText) {
                 const emptyErr = new Error("EMPTY_REPLY");
@@ -3823,7 +4308,12 @@
                 throw emptyErr;
             }
 
-            return { decrypted, replyText };
+            return {
+                decrypted,
+                replyText,
+                warningBlocked: Boolean(decrypted?.warningBlocked),
+                warningInfo: decrypted?.warningInfo || null,
+            };
         } catch (err) {
             if (err && typeof err === "object" && err.retryable === false) {
                 throw err;
@@ -3935,7 +4425,7 @@
     }
 
     async function sendMessage() {
-        if (!chatRefs || isSending || !authSession.token || !authSession.aesKey) return;
+        if (!chatRefs || isSending || isWorkspaceReadOnlyLocked() || !authSession.token || !authSession.aesKey) return;
 
         const rawText = chatRefs.input.value.trim();
         if (!rawText) return;
@@ -4045,6 +4535,7 @@
 
         let clientLocation = null;
         try {
+            const deviceId = await resolveOrCreateGuestDeviceId();
             clientLocation = shouldCollectClientLocation(rawText, recentHistory)
                 ? await tryResolveClientLocation()
                 : null;
@@ -4052,6 +4543,8 @@
                 history: recentHistory,
                 judgment,
                 searchEnabled: searchEnabledForSend,
+                ...(accountState.accountToken ? { accountToken: accountState.accountToken } : {}),
+                ...(deviceId ? { deviceId } : {}),
                 ...(clientLocation ? { clientLocation } : {}),
             });
 
@@ -4125,14 +4618,44 @@
                 }
             }
 
-            const { decrypted, replyText } = resultBundle;
-
             const settleRemaining = 850 - (performance.now() - phaseStartedAt);
             if (settleRemaining > 0 && activeMode !== "retrying" && activeMode !== "cooldown") {
                 await waitMs(settleRemaining);
             }
 
             thinkingRow.remove();
+
+            if (resultBundle.banned && resultBundle.banInfo) {
+                chatHistory = chatHistory.filter((entry) => entry._turnId !== turnId);
+                santaThoughtNotes = santaThoughtNotes.filter((item) => item.turnId !== turnId);
+                const unsentRows = turnDomRows.get(turnId) || [];
+                for (const r of unsentRows) {
+                    r.remove();
+                }
+                turnDomRows.delete(turnId);
+                updateCounterAndButton();
+                applyBanLockoutState(resultBundle.banInfo, { showOverlay: true });
+                return;
+            }
+
+            const { decrypted, replyText } = resultBundle;
+
+            if (resultBundle.warningBlocked) {
+                chatHistory = chatHistory.filter((entry) => entry._turnId !== turnId);
+                santaThoughtNotes = santaThoughtNotes.filter((item) => item.turnId !== turnId);
+                appendMessageBubble(replyText, "bot", {
+                    badge: "安全警告",
+                    badgeIcon: "warning-shield",
+                    isSafetyWarning: true,
+                    warningInfo: resultBundle.warningInfo,
+                });
+                updateCounterAndButton();
+                return;
+            }
+
+            if (isApprovedAccountActive() && !currentConversationOwnerSub) {
+                currentConversationOwnerSub = accountState.user.sub;
+            }
 
             const pres = buildBotResponsePresentation(decrypted, judgment.intent);
 
@@ -4210,9 +4733,10 @@
         } finally {
             isSending = false;
             if (chatRefs) {
-                chatRefs.input.disabled = false;
                 updateCounterAndButton();
-                chatRefs.input.focus();
+                if (!isWorkspaceReadOnlyLocked() && typeof chatRefs.input.focus === "function") {
+                    chatRefs.input.focus();
+                }
             }
         }
     }
@@ -4250,9 +4774,11 @@
         if (!authSession.token || !authSession.aesKey) {
             throw new Error("NO_SESSION");
         }
+        const deviceId = await resolveOrCreateGuestDeviceId();
         const encryptedPayload = await encryptJsonPayload(authSession.aesKey, {
             op,
             ...(accountState.accountToken ? { accountToken: accountState.accountToken } : {}),
+            ...(deviceId ? { deviceId } : {}),
             ...payload,
         });
         const response = await fetch(WORKER_URL, {
@@ -4281,7 +4807,6 @@
             accountState.accountToken = null;
             accountState.user = null;
             accountState.conversations = [];
-            accountState.adminRequests = [];
             updateAccountUiBadges();
         }
         return decrypted;
@@ -4310,12 +4835,17 @@
     }
 
     async function scheduleSaveCurrentConversation() {
-        if (!isApprovedAccountActive() || chatHistory.length === 0) return;
+        if (!isApprovedAccountActive() || isWorkspaceReadOnlyLocked() || chatHistory.length === 0) return;
+        const activeSub = accountState.user?.sub || "";
+        if (currentConversationOwnerSub && currentConversationOwnerSub !== activeSub) {
+            return;
+        }
         const snapshot = buildPersistedMessagesSnapshot();
         if (snapshot.length === 0) return;
         if (!currentConversationId) {
             currentConversationId = generateConversationId();
         }
+        currentConversationOwnerSub = activeSub;
         const firstUserText = snapshot.find((m) => m.role === "user")?.text || "サンタさんとの会話";
         const title = firstUserText.trim().replace(/\s+/g, " ").slice(0, 48);
         try {
@@ -4325,11 +4855,11 @@
                 messages: snapshot,
                 thoughts: getRecentThoughtTexts(),
             });
-            if (res?.ok && accountState.user?.status === "approved") {
+            if (res?.ok && accountState.user?.status === "approved" && accountState.user?.sub === activeSub) {
                 const listRes = await callAccountApi("list_conversations");
-                if (listRes?.ok && Array.isArray(listRes.conversations)) {
+                if (listRes?.ok && Array.isArray(listRes.conversations) && accountState.user?.sub === activeSub) {
                     accountState.conversations = listRes.conversations;
-                    if (chatRefs?.accountModal && !chatRefs.accountModal.hidden && accountState.activeTab === "history") {
+                    if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
                         renderAccountModalContent();
                     }
                 }
@@ -4342,9 +4872,10 @@
     }
 
     async function deleteSavedConversationById(convId) {
-        if (!isApprovedAccountActive() || !convId) return;
+        if (!isApprovedAccountActive() || isWorkspaceReadOnlyLocked() || !convId) return;
         try {
-            await callAccountApi("delete_conversation", { conversationId: convId });
+            const res = await callAccountApi("delete_conversation", { conversationId: convId });
+            if (!res?.ok) return;
             accountState.conversations = accountState.conversations.filter((c) => c.id !== convId);
             if (currentConversationId === convId) {
                 currentConversationId = null;
@@ -4377,6 +4908,7 @@
             deleteTurnButtons = [];
             nextTurnId = 1;
             currentConversationId = res.conversation.id;
+            currentConversationOwnerSub = accountState.user?.sub || null;
             chatRefs.messages.replaceChildren(chatRefs.welcomeRow);
 
             const loadedMessages = Array.isArray(res.conversation.messages) ? res.conversation.messages : [];
@@ -4423,7 +4955,9 @@
 
             updateCounterAndButton();
             chatRefs.accountModal.hidden = true;
-            chatRefs.input.focus();
+            if (!isWorkspaceReadOnlyLocked()) {
+                chatRefs.input.focus();
+            }
         } catch (err) {
             if (err?.code === "AUTH_EXPIRED") {
                 lockWorkspace("セッションの有効期限が切れました。もう一度パスワードを入力してください。");
@@ -4444,6 +4978,20 @@
         const user = accountState.user;
         btn.classList.remove("account-menu-button--approved", "account-menu-button--pending");
 
+        if (isWorkspaceReadOnlyLocked()) {
+            btn.classList.add("account-menu-button--pending");
+            setIconLabel(
+                btn,
+                "snow-lock",
+                user ? "閲覧専用（履歴）" : "制限・申請中",
+                "ui-icon--sm"
+            );
+            if (chatRefs.storageHint) {
+                chatRefs.storageHint.textContent = "利用制限・凍結中のため閲覧専用です";
+            }
+            return;
+        }
+
         if (!user) {
             setIconLabel(btn, "santa-account", "保存ログイン", "ui-icon--sm");
             if (chatRefs.storageHint) {
@@ -4454,9 +5002,7 @@
 
         if (user.status === "approved") {
             btn.classList.add("account-menu-button--approved");
-            const pendingSuffix = user.isAdmin && accountState.pendingCount > 0 ? ` (${accountState.pendingCount})` : "";
-            const label = user.isAdmin ? `管理者${pendingSuffix}` : "保存ON";
-            setIconLabel(btn, user.isAdmin ? "shield-admin" : "cloud-check", label, "ui-icon--sm");
+            setIconLabel(btn, "cloud-check", "保存ON", "ui-icon--sm");
             if (chatRefs.storageHint) {
                 chatRefs.storageHint.textContent = "北極クラウドへ会話履歴を自動保存中";
             }
@@ -4481,19 +5027,39 @@
             accountState.errorText = `${res?.error || "Googleログインの確認に失敗しました。"}${detail}`;
             return false;
         }
+        const prevLoggedSub = accountState.user?.sub || "";
+        const prevOwnerSub = currentConversationOwnerSub;
+        const switchedAccount =
+            (prevLoggedSub && prevLoggedSub !== res.user.sub) ||
+            (prevOwnerSub && prevOwnerSub !== res.user.sub);
+
         accountState.accountToken = res.accountToken;
         accountState.user = res.user;
-        accountState.pendingCount = Number(res.pendingCount || 0);
-        accountState.activeTab = "history";
+        accountState.conversations = [];
+
+        if (switchedAccount) {
+            clearActiveChatWorkspaceView({ preserveOwner: false });
+        }
+
+        if (res.banInfo) {
+            applyBanLockoutState(res.banInfo, { showOverlay: Boolean(res.banInfo.blocked) });
+        }
+
         if (res.user.status === "approved") {
             const listRes = await callAccountApi("list_conversations");
             accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
-            if (res.user.isAdmin) {
-                const adminRes = await callAccountApi("admin_list_requests");
-                accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
-            }
-            if (chatHistory.length > 0) {
+            const canMigrateGuestChat =
+                !switchedAccount &&
+                !prevLoggedSub &&
+                !prevOwnerSub &&
+                !currentConversationId &&
+                chatHistory.length > 0 &&
+                !isWorkspaceReadOnlyLocked();
+            if (canMigrateGuestChat) {
+                currentConversationOwnerSub = res.user.sub;
                 void scheduleSaveCurrentConversation();
+            } else if (!currentConversationOwnerSub) {
+                currentConversationOwnerSub = res.user.sub;
             }
         }
         updateAccountUiBadges();
@@ -4587,14 +5153,12 @@
             const res = await callAccountApi("account_status");
             if (res?.ok && res?.user) {
                 accountState.user = res.user;
-                accountState.pendingCount = Number(res.pendingCount || 0);
+                if (res.banInfo) {
+                    applyBanLockoutState(res.banInfo, { showOverlay: false });
+                }
                 if (res.user.status === "approved") {
                     const listRes = await callAccountApi("list_conversations");
                     accountState.conversations = Array.isArray(listRes?.conversations) ? listRes.conversations : [];
-                    if (res.user.isAdmin) {
-                        const adminRes = await callAccountApi("admin_list_requests");
-                        accountState.adminRequests = Array.isArray(adminRes?.requests) ? adminRes.requests : [];
-                    }
                 }
                 updateAccountUiBadges();
             }
@@ -4616,19 +5180,31 @@
         accountState = {
             accountToken: null,
             user: null,
-            pendingCount: 0,
             conversations: [],
-            adminRequests: [],
-            activeTab: "history",
             loading: false,
             errorText: "",
-            noticeText: "ログアウトし、ゲスト利用（保存なし）に戻りました。",
+            noticeText: "ログアウトし、表示中の履歴をクリアしてゲスト利用に戻りました。",
         };
-        currentConversationId = null;
+        gsiInitializedKey = "";
+        if (typeof window !== "undefined" && window.google?.accounts?.id?.disableAutoSelect) {
+            try {
+                window.google.accounts.id.disableAutoSelect();
+            } catch {
+                // Googleスクリプト未ロード時は無視
+            }
+        }
+        clearActiveChatWorkspaceView({ preserveOwner: false });
         updateAccountUiBadges();
         if (chatRefs?.accountModal && !chatRefs.accountModal.hidden) {
             renderAccountModalContent();
         }
+        void callAccountApi("check_ban_status")
+            .then((res) => {
+                if (res?.ok && res.banInfo) {
+                    applyBanLockoutState(res.banInfo, { showOverlay: Boolean(res.banInfo.blocked) });
+                }
+            })
+            .catch(() => {});
     }
 
     function openAccountModal() {
@@ -4923,164 +5499,30 @@
             return;
         }
 
-        // 3. 承認済みユーザー（＆管理者タブ）
-        if (user.isAdmin) {
-            const tabs = document.createElement("div");
-            tabs.className = "polar-account-tabs";
-
-            const histTabBtn = document.createElement("button");
-            histTabBtn.type = "button";
-            histTabBtn.className = `polar-tab-btn${accountState.activeTab === "history" ? " polar-tab-btn--active" : ""}`;
-            histTabBtn.textContent = `保存された会話 (${accountState.conversations.length})`;
-            histTabBtn.addEventListener("click", () => {
-                accountState.activeTab = "history";
-                renderAccountModalContent();
-            });
-
-            const adminTabBtn = document.createElement("button");
-            adminTabBtn.type = "button";
-            adminTabBtn.className = `polar-tab-btn${accountState.activeTab === "admin" ? " polar-tab-btn--active" : ""}`;
-            const pCount = accountState.adminRequests.filter((r) => r.status === "pending").length || accountState.pendingCount;
-            adminTabBtn.textContent = pCount > 0 ? `承認管理 (${pCount}件待ち)` : "承認管理";
-            adminTabBtn.addEventListener("click", () => {
-                accountState.activeTab = "admin";
-                renderAccountModalContent();
-            });
-
-            tabs.appendChild(histTabBtn);
-            tabs.appendChild(adminTabBtn);
-            card.appendChild(tabs);
-        }
-
-        if (user.isAdmin && accountState.activeTab === "admin") {
-            const adminSection = document.createElement("div");
-            adminSection.className = "polar-account-section";
-
-            if (accountState.adminRequests.length === 0) {
-                const emptyNote = document.createElement("p");
-                emptyNote.className = "polar-account-muted";
-                emptyNote.textContent = "まだ他のユーザーからの利用リクエストはありません。";
-                adminSection.appendChild(emptyNote);
-            } else {
-                const list = document.createElement("div");
-                list.className = "polar-admin-list";
-                for (const reqItem of accountState.adminRequests) {
-                    const rowCard = document.createElement("div");
-                    rowCard.className = "polar-admin-item";
-
-                    const topRow = document.createElement("div");
-                    topRow.className = "polar-admin-item__top";
-                    const nameSpan = document.createElement("strong");
-                    nameSpan.textContent = `${reqItem.name || "名前なし"} (${reqItem.email})`;
-                    const statusBadge = document.createElement("span");
-                    statusBadge.className = `polar-status-pill polar-status-pill--${reqItem.status}`;
-                    statusBadge.textContent =
-                        reqItem.status === "approved"
-                            ? "承認済み"
-                            : reqItem.status === "rejected"
-                            ? "却下"
-                            : "承認待ち";
-                    topRow.appendChild(nameSpan);
-                    topRow.appendChild(statusBadge);
-
-                    const reasonP = document.createElement("p");
-                    reasonP.className = "polar-admin-item__reason";
-                    reasonP.textContent = reqItem.requestReason ? `理由：${reqItem.requestReason}` : "（未申請・ログインのみ）";
-
-                    const btnRow = document.createElement("div");
-                    btnRow.className = "polar-admin-item__actions";
-                    if (reqItem.status !== "approved") {
-                        const approveBtn = document.createElement("button");
-                        approveBtn.type = "button";
-                        approveBtn.className = "polar-approve-btn";
-                        approveBtn.textContent = "承認する";
-                        approveBtn.disabled = accountState.loading;
-                        approveBtn.addEventListener("click", async () => {
-                            accountState.loading = true;
-                            renderAccountModalContent();
-                            try {
-                                const res = await callAccountApi("admin_review_request", {
-                                    targetSub: reqItem.sub,
-                                    decision: "approved",
-                                });
-                                if (res?.ok) {
-                                    accountState.pendingCount = Number(res.pendingCount || 0);
-                                    const listRes = await callAccountApi("admin_list_requests");
-                                    accountState.adminRequests = Array.isArray(listRes?.requests) ? listRes.requests : [];
-                                    updateAccountUiBadges();
-                                }
-                            } finally {
-                                accountState.loading = false;
-                                renderAccountModalContent();
-                            }
-                        });
-                        btnRow.appendChild(approveBtn);
-                    }
-                    if (reqItem.status !== "rejected") {
-                        const rejectBtn = document.createElement("button");
-                        rejectBtn.type = "button";
-                        rejectBtn.className = "polar-reject-btn";
-                        rejectBtn.textContent = reqItem.status === "approved" ? "利用停止" : "却下";
-                        rejectBtn.disabled = accountState.loading;
-                        rejectBtn.addEventListener("click", async () => {
-                            accountState.loading = true;
-                            renderAccountModalContent();
-                            try {
-                                const res = await callAccountApi("admin_review_request", {
-                                    targetSub: reqItem.sub,
-                                    decision: "rejected",
-                                });
-                                if (res?.ok) {
-                                    accountState.pendingCount = Number(res.pendingCount || 0);
-                                    const listRes = await callAccountApi("admin_list_requests");
-                                    accountState.adminRequests = Array.isArray(listRes?.requests) ? listRes.requests : [];
-                                    updateAccountUiBadges();
-                                }
-                            } finally {
-                                accountState.loading = false;
-                                renderAccountModalContent();
-                            }
-                        });
-                        btnRow.appendChild(rejectBtn);
-                    }
-
-                    rowCard.appendChild(topRow);
-                    rowCard.appendChild(reasonP);
-                    rowCard.appendChild(btnRow);
-                    list.appendChild(rowCard);
-                }
-                adminSection.appendChild(list);
-            }
-            card.appendChild(adminSection);
-            return;
-        }
-
-        // 会話履歴一覧タブ
+        // 3. 承認済みユーザー（保存済み会話一覧・凍結時は閲覧専用）
         const historySection = document.createElement("div");
         historySection.className = "polar-account-section";
+        const readOnlyLocked = isWorkspaceReadOnlyLocked();
 
-        const newConvBtn = document.createElement("button");
-        newConvBtn.type = "button";
-        newConvBtn.className = "polar-primary-btn";
-        newConvBtn.textContent = "新しい会話を始める";
-        newConvBtn.disabled = isSending;
-        newConvBtn.addEventListener("click", () => {
-            if (!chatRefs || isSending) return;
-            clearPendingEditState({ restoreDraft: false });
-            chatHistory = [];
-            santaThoughtNotes = [];
-            activeCacheBars = [];
-            turnDomRows = new Map();
-            editTurnButtons = [];
-            deleteTurnButtons = [];
-            nextTurnId = 1;
-            currentConversationId = null;
-            chatRefs.messages.replaceChildren(chatRefs.welcomeRow);
-            updateCounterAndButton();
-            chatRefs.accountModal.hidden = true;
-            chatRefs.input.focus();
-        });
-        historySection.appendChild(newConvBtn);
+        if (readOnlyLocked) {
+            const lockedNotice = document.createElement("p");
+            lockedNotice.className = "polar-account-alert polar-account-alert--error";
+            lockedNotice.textContent = "現在制限・凍結中のため閲覧専用です。保存済みの過去の会話のみ開いて確認できます。";
+            historySection.appendChild(lockedNotice);
+        } else {
+            const newConvBtn = document.createElement("button");
+            newConvBtn.type = "button";
+            newConvBtn.className = "polar-primary-btn";
+            newConvBtn.textContent = "新しい会話を始める";
+            newConvBtn.disabled = isSending;
+            newConvBtn.addEventListener("click", () => {
+                if (!chatRefs || isSending || isWorkspaceReadOnlyLocked()) return;
+                clearActiveChatWorkspaceView({ preserveOwner: true });
+                chatRefs.accountModal.hidden = true;
+                chatRefs.input.focus();
+            });
+            historySection.appendChild(newConvBtn);
+        }
 
         if (accountState.conversations.length === 0) {
             const emptyHist = document.createElement("p");
@@ -5116,7 +5558,7 @@
                 delBtn.className = "polar-conv-item__delete";
                 delBtn.setAttribute("aria-label", "保存履歴を削除");
                 delBtn.appendChild(buildUiIconSvg("trash-erase", "ui-icon--sm"));
-                delBtn.disabled = accountState.loading;
+                delBtn.disabled = accountState.loading || readOnlyLocked;
                 delBtn.addEventListener("click", () => {
                     void deleteSavedConversationById(conv.id);
                 });
