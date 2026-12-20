@@ -3594,6 +3594,151 @@ async function resolveOptionalAccountContext(env, accountTokenRaw, adminEmail) {
     };
 }
 
+function getBanSeverityRank(banType) {
+    if (banType === "perm_ban") return 4;
+    if (banType === "freeze") return 3;
+    if (banType === "temp_ban") return 2;
+    return 1;
+}
+
+function getSubjectTypeRank(subjectKey, subjectType) {
+    if (subjectType === "google" || String(subjectKey || "").startsWith("sub:")) return 3;
+    if (subjectType === "device" || String(subjectKey || "").startsWith("dev:")) return 2;
+    return 1;
+}
+
+function groupModerationSubjects(items) {
+    const list = Array.isArray(items) ? items : [];
+    const n = list.length;
+    if (n === 0) return [];
+
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const find = (x) => {
+        while (parent[x] !== x) {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        return x;
+    };
+    const unite = (a, b) => {
+        const ra = find(a);
+        const rb = find(b);
+        if (ra !== rb) parent[rb] = ra;
+    };
+
+    const tokenOwner = new Map();
+    const bindToken = (idx, tok) => {
+        if (!tok) return;
+        const prev = tokenOwner.get(tok);
+        if (prev === undefined) {
+            tokenOwner.set(tok, idx);
+        } else {
+            unite(prev, idx);
+        }
+    };
+
+    for (let i = 0; i < n; i += 1) {
+        const m = list[i] || {};
+        const key = String(m.subjectKey || "").trim();
+        if (key) bindToken(i, `key:${key}`);
+        const subVal = String(m.googleSub || (key.startsWith("sub:") ? key.slice(4) : m.subjectType === "google" ? m.subjectValue : "") || "").trim();
+        const devVal = String(m.lastDeviceId || (key.startsWith("dev:") ? key.slice(4) : m.subjectType === "device" ? m.subjectValue : "") || "").trim();
+        const ipVal = String(m.lastIpHash || (key.startsWith("ip:") ? key.slice(3) : m.subjectType === "ip" ? m.subjectValue : "") || "").trim();
+        const emailVal = String(m.lastUserEmail || m.email || "").trim().toLowerCase();
+
+        if (subVal) bindToken(i, `sub:${subVal}`);
+        if (devVal) bindToken(i, `dev:${devVal}`);
+        if (ipVal) bindToken(i, `ip:${ipVal}`);
+        if (emailVal) bindToken(i, `email:${emailVal}`);
+    }
+
+    const clusters = new Map();
+    for (let i = 0; i < n; i += 1) {
+        const root = find(i);
+        if (!clusters.has(root)) clusters.set(root, []);
+        clusters.get(root).push(list[i]);
+    }
+
+    const grouped = [];
+    for (const members of clusters.values()) {
+        const sortedForPrimary = [...members].sort((a, b) => {
+            const sevDiff = getBanSeverityRank(b.banType) - getBanSeverityRank(a.banType);
+            if (sevDiff !== 0) return sevDiff;
+            const typeDiff = getSubjectTypeRank(b.subjectKey, b.subjectType) - getSubjectTypeRank(a.subjectKey, a.subjectType);
+            if (typeDiff !== 0) return typeDiff;
+            return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+        });
+        const sortedForSev = [...members].sort((a, b) => {
+            const sevDiff = getBanSeverityRank(b.banType) - getBanSeverityRank(a.banType);
+            if (sevDiff !== 0) return sevDiff;
+            return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+        });
+
+        const primary = sortedForPrimary[0];
+        const sevWinner = sortedForSev[0];
+        const subjectKeys = [];
+        let googleSub = "";
+        let lastDeviceId = "";
+        let lastIpHash = "";
+        let lastUserEmail = "";
+        let maxWarn = 0;
+        let maxSpamStage = 0;
+        let maxRemainingMs = 0;
+        let latestUpdatedAt = "";
+        let banReason = "";
+
+        for (const m of members) {
+            const k = String(m.subjectKey || "").trim();
+            if (k && !subjectKeys.includes(k)) subjectKeys.push(k);
+            if (!googleSub) {
+                googleSub = String(m.googleSub || (k.startsWith("sub:") ? k.slice(4) : m.subjectType === "google" ? m.subjectValue : "") || "").trim();
+            }
+            if (!lastDeviceId) {
+                lastDeviceId = String(m.lastDeviceId || (k.startsWith("dev:") ? k.slice(4) : m.subjectType === "device" ? m.subjectValue : "") || "").trim();
+            }
+            if (!lastIpHash) {
+                lastIpHash = String(m.lastIpHash || (k.startsWith("ip:") ? k.slice(3) : m.subjectType === "ip" ? m.subjectValue : "") || "").trim();
+            }
+            if (!lastUserEmail) {
+                lastUserEmail = String(m.lastUserEmail || m.email || "").trim();
+            }
+            maxWarn = Math.max(maxWarn, Number(m.warningCount || 0));
+            maxSpamStage = Math.max(maxSpamStage, Number(m.spamStage || 0));
+            maxRemainingMs = Math.max(maxRemainingMs, Number(m.remainingMs || 0));
+            if (String(m.updatedAt || "") > latestUpdatedAt) {
+                latestUpdatedAt = String(m.updatedAt || "");
+            }
+            if (!banReason && m.banReason) {
+                banReason = String(m.banReason || "");
+            }
+        }
+
+        const banType = String(sevWinner.banType || primary.banType || "none");
+        grouped.push({
+            ...primary,
+            banType,
+            stageLabel: formatBanStageLabel(banType, maxSpamStage) || String(sevWinner.stageLabel || primary.stageLabel || ""),
+            banReason: String(sevWinner.banReason || banReason || ""),
+            warningCount: maxWarn,
+            spamStage: maxSpamStage,
+            remainingMs: maxRemainingMs,
+            updatedAt: latestUpdatedAt || String(primary.updatedAt || ""),
+            googleSub,
+            lastDeviceId,
+            lastIpHash,
+            lastUserEmail,
+            label: lastUserEmail || String(primary.label || primary.subjectKey || ""),
+            subjectKeys,
+        });
+    }
+
+    return grouped.sort((a, b) => {
+        const sevDiff = getBanSeverityRank(b.banType) - getBanSeverityRank(a.banType);
+        if (sevDiff !== 0) return sevDiff;
+        return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+    });
+}
+
 async function resetModerationForKeys(db, { subjectKeys = [], googleSub = "", deviceId = "", ipHash = "" } = {}) {
     const nowIso = new Date().toISOString();
     const allKeys = new Set(subjectKeys.filter(Boolean));
@@ -4172,15 +4317,20 @@ async function handleAdminAction(request, requestBody, env, corsHeaders) {
             reviewedAt: String(a.reviewed_at || ""),
         }));
 
+        const activeModGroups = groupModerationSubjects(
+            normalizedMods.filter((m) => (m.banType && m.banType !== "none") || m.warningCount > 0 || m.spamStage > 0)
+        );
+
         return {
             requests,
             recentMessages,
             moderationSubjects: normalizedMods,
+            moderationGroups: activeModGroups,
             appeals,
             stats: {
                 pendingUsers: requests.filter((u) => u.status === "pending").length,
                 pendingAppeals: appeals.filter((a) => a.status === "pending").length,
-                activeBans: normalizedMods.filter((m) => m.banType && m.banType !== "none").length,
+                activeBans: activeModGroups.filter((m) => m.banType && m.banType !== "none").length,
                 flaggedMessages: recentMessages.filter((m) => m.flagged).length,
                 recentMessagesCount: recentMessages.length,
             },
@@ -4223,6 +4373,9 @@ async function handleAdminAction(request, requestBody, env, corsHeaders) {
         const deviceId = sanitizeDeviceId(decrypted?.deviceId);
         const ipHash = String(decrypted?.ipHash || "").trim().slice(0, 40);
         const explicitKey = String(decrypted?.subjectKey || "").trim().slice(0, 140);
+        const explicitKeys = Array.isArray(decrypted?.subjectKeys)
+            ? decrypted.subjectKeys.map((k) => String(k || "").trim().slice(0, 140)).filter(Boolean)
+            : [];
         const email = String(decrypted?.email || "").trim().slice(0, 160);
         const reasonInput = String(decrypted?.reason || "").trim().slice(0, 240);
         const wipeConversations = Boolean(decrypted?.wipeConversations);
@@ -4232,12 +4385,14 @@ async function handleAdminAction(request, requestBody, env, corsHeaders) {
         }
 
         const targets = buildSubjectDescriptors({ sub: googleSub, email, deviceId, ipHash });
-        if (explicitKey && !targets.some((t) => t.subjectKey === explicitKey)) {
-            const parts = explicitKey.split(":");
-            const pType = parts[0] === "sub" ? "google" : parts[0] === "dev" ? "device" : "ip";
-            const pVal = parts.slice(1).join(":");
-            if (pVal) {
-                targets.push({ subjectKey: explicitKey, subjectType: pType, subjectValue: pVal, label: email || explicitKey });
+        for (const extraKey of [explicitKey, ...explicitKeys]) {
+            if (extraKey && !targets.some((t) => t.subjectKey === extraKey)) {
+                const parts = extraKey.split(":");
+                const pType = parts[0] === "sub" ? "google" : parts[0] === "dev" ? "device" : "ip";
+                const pVal = parts.slice(1).join(":");
+                if (pVal) {
+                    targets.push({ subjectKey: extraKey, subjectType: pType, subjectValue: pVal, label: email || extraKey });
+                }
             }
         }
         if (targets.length === 0) {
