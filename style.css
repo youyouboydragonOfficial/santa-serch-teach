@@ -2629,14 +2629,7 @@ body {
     cursor: not-allowed;
 }
 
-.polar-login-mode-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-}
-
-.polar-mode-switch-btn {
+.polar-appeal-refresh-btn {
     appearance: none;
     padding: 6px 12px;
     border-radius: 999px;
@@ -2650,7 +2643,7 @@ body {
     transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.polar-mode-switch-btn:hover {
+.polar-appeal-refresh-btn:hover {
     background: rgba(56, 189, 248, 0.2);
     border-color: rgba(147, 197, 253, 0.56);
 }
