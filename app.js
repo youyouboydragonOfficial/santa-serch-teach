@@ -1198,6 +1198,13 @@
             class: "polar-ban-crest-svg",
             "aria-hidden": "true",
         });
+        if (banType === "warning") {
+            svg.appendChild(createSvgElement("circle", { cx: "40", cy: "40", r: "33", stroke: "#f59e0b", "stroke-width": "2.2", fill: "rgba(180, 83, 9, 0.34)" }));
+            svg.appendChild(createSvgElement("path", { d: "M40 16L62 56H18Z", fill: "rgba(225, 29, 72, 0.28)", stroke: "#fde047", "stroke-width": "2.4", "stroke-linejoin": "round" }));
+            svg.appendChild(createSvgElement("path", { d: "M40 29v13", stroke: "#fffbeb", "stroke-width": "3.4", "stroke-linecap": "round" }));
+            svg.appendChild(createSvgElement("circle", { cx: "40", cy: "48.5", r: "2.2", fill: "#fde047" }));
+            return svg;
+        }
         if (banType === "perm_ban") {
             svg.appendChild(createSvgElement("circle", { cx: "40", cy: "40", r: "32", stroke: "#fb7185", "stroke-width": "2.4", fill: "rgba(159, 18, 57, 0.35)" }));
             svg.appendChild(createSvgElement("circle", { cx: "40", cy: "40", r: "25", stroke: "#fde047", "stroke-width": "1.2", "stroke-dasharray": "4 3" }));
@@ -2503,6 +2510,7 @@
                         return;
                     }
                     if (refreshed.warningBlocked) {
+                        showSafetyWarningOverlay(refreshed.warningInfo, refreshed.replyText);
                         appendMessageBubble(refreshed.replyText, "bot", {
                             badge: "安全警告",
                             badgeIcon: "warning-shield",
@@ -3901,6 +3909,79 @@
         card.appendChild(appealBox);
     }
 
+    function replayBanStageAnimation(overlay, kind) {
+        if (!overlay) return;
+        overlay.hidden = true;
+        overlay.dataset.banKind = kind || "freeze";
+        void overlay.offsetWidth;
+        overlay.hidden = false;
+    }
+
+    function showSafetyWarningOverlay(warningInfo, replyText = "") {
+        if (!chatRefs?.banOverlay || !chatRefs?.banOverlayCard) return;
+        const overlay = chatRefs.banOverlay;
+        const card = chatRefs.banOverlayCard;
+        const wCount = Math.max(1, Number(warningInfo?.warningCount || 1));
+        const maxW = Math.max(wCount, Number(warningInfo?.maxWarnings || 3));
+        const remaining = Math.max(0, maxW - wCount);
+
+        card.replaceChildren();
+
+        const crestWrap = document.createElement("div");
+        crestWrap.className = "polar-ban-crest-wrap";
+        const crestRing = document.createElement("div");
+        crestRing.className = "polar-ban-crest-ring";
+        crestWrap.appendChild(crestRing);
+        crestWrap.appendChild(buildCinematicBanCrestSvg("warning"));
+        card.appendChild(crestWrap);
+
+        const stamp = document.createElement("div");
+        stamp.className = "polar-ban-stamp";
+        stamp.textContent = `BAN 警告 ・ ${wCount} / ${maxW} 回目`;
+        card.appendChild(stamp);
+
+        const title = document.createElement("h2");
+        title.className = "polar-ban-title";
+        title.textContent =
+            remaining > 0
+                ? `不適切な発言を検知しました（あと${remaining}回で凍結）`
+                : "不適切な発言に対する最終警告";
+        card.appendChild(title);
+
+        const reasonP = document.createElement("p");
+        reasonP.className = "polar-ban-reason";
+        reasonP.textContent =
+            replyText ||
+            `安全ガイドライン違反（${warningInfo?.reason || "不適切な表現"}）により送信をブロックしました。`;
+        card.appendChild(reasonP);
+
+        const meter = document.createElement("div");
+        meter.className = "polar-warn-meter";
+        for (let step = 1; step <= maxW; step += 1) {
+            const cell = document.createElement("div");
+            const isHit = step <= wCount;
+            cell.className = `polar-warn-step${isHit ? " polar-warn-step--hit" : ""}`;
+            cell.textContent = step < maxW ? `警告 ${step}` : "3回で凍結";
+            meter.appendChild(cell);
+        }
+        card.appendChild(meter);
+
+        const actionRow = document.createElement("div");
+        actionRow.className = "polar-ban-actions";
+        const dismissBtn = document.createElement("button");
+        dismissBtn.type = "button";
+        dismissBtn.className = "polar-primary-btn";
+        dismissBtn.textContent = "反省してチャットに戻る";
+        dismissBtn.addEventListener("click", () => {
+            overlay.hidden = true;
+            if (chatRefs?.input) chatRefs.input.focus();
+        });
+        actionRow.appendChild(dismissBtn);
+        card.appendChild(actionRow);
+
+        replayBanStageAnimation(overlay, "warning");
+    }
+
     function applyBanLockoutState(banInfo, { showOverlay = true } = {}) {
         if (banCountdownTimer) {
             clearInterval(banCountdownTimer);
@@ -3954,7 +4035,7 @@
 
         if (showOverlay && chatRefs.banOverlay) {
             renderBanOverlayCard();
-            chatRefs.banOverlay.hidden = false;
+            replayBanStageAnimation(chatRefs.banOverlay, activeBanInfo.banType || "freeze");
         }
     }
 
@@ -4643,6 +4724,12 @@
             if (resultBundle.warningBlocked) {
                 chatHistory = chatHistory.filter((entry) => entry._turnId !== turnId);
                 santaThoughtNotes = santaThoughtNotes.filter((item) => item.turnId !== turnId);
+                const unsentRows = turnDomRows.get(turnId) || [];
+                for (const r of unsentRows) {
+                    r.remove();
+                }
+                turnDomRows.delete(turnId);
+                showSafetyWarningOverlay(resultBundle.warningInfo, replyText);
                 appendMessageBubble(replyText, "bot", {
                     badge: "安全警告",
                     badgeIcon: "warning-shield",

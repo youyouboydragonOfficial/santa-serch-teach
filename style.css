@@ -2750,6 +2750,10 @@ body {
     background: radial-gradient(circle at 50% 22%, rgba(8, 47, 73, 0.94), rgba(5, 12, 26, 0.98));
 }
 
+.polar-ban-overlay[data-ban-kind="warning"] {
+    background: radial-gradient(circle at 50% 22%, rgba(146, 64, 14, 0.93), rgba(127, 29, 29, 0.9), rgba(7, 9, 19, 0.98));
+}
+
 .polar-ban-stage-fx {
     position: absolute;
     inset: 0;
@@ -2786,6 +2790,15 @@ body {
     background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(244, 63, 94, 0.18) 60deg, transparent 130deg, rgba(234, 179, 8, 0.14) 220deg, transparent 300deg);
 }
 
+.polar-ban-overlay[data-ban-kind="warning"] .polar-ban-sweep {
+    background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(245, 158, 11, 0.24) 50deg, transparent 110deg, rgba(239, 68, 68, 0.22) 200deg, transparent 275deg);
+    animation: banAuroraSpin 6s linear infinite;
+}
+
+.polar-ban-overlay[data-ban-kind="warning"] .polar-ban-frost-line {
+    stroke: #fde047;
+}
+
 .polar-ban-card {
     position: relative;
     z-index: 2;
@@ -2810,6 +2823,12 @@ body {
     background: linear-gradient(165deg, rgba(44, 11, 20, 0.95), rgba(16, 7, 13, 0.98));
 }
 
+.polar-ban-overlay[data-ban-kind="warning"] .polar-ban-card {
+    border-color: rgba(251, 191, 36, 0.52);
+    background: linear-gradient(165deg, rgba(58, 22, 11, 0.95), rgba(22, 9, 13, 0.98));
+    animation: warningCardShake 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .polar-ban-crest-wrap {
     position: relative;
     width: 96px;
@@ -2829,6 +2848,11 @@ body {
 
 .polar-ban-overlay[data-ban-kind="perm_ban"] .polar-ban-crest-ring {
     border-color: rgba(253, 224, 71, 0.48);
+}
+
+.polar-ban-overlay[data-ban-kind="warning"] .polar-ban-crest-ring {
+    border-color: rgba(251, 191, 36, 0.65);
+    animation: crestOrbit 7s linear infinite;
 }
 
 .polar-ban-crest-svg {
@@ -2860,6 +2884,60 @@ body {
     border-color: rgba(251, 113, 133, 0.56);
     background: rgba(225, 29, 72, 0.22);
     color: #fecdd3;
+}
+
+.polar-ban-overlay[data-ban-kind="warning"] .polar-ban-stamp {
+    border-color: rgba(251, 191, 36, 0.64);
+    background: rgba(217, 119, 6, 0.26);
+    color: #fef08a;
+}
+
+.polar-warn-meter {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.polar-warn-step {
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--frost-dim);
+}
+
+.polar-warn-step--hit {
+    border-color: rgba(251, 146, 60, 0.72);
+    background: linear-gradient(135deg, rgba(225, 29, 72, 0.34), rgba(245, 158, 11, 0.28));
+    color: #fffbeb;
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.28);
+}
+
+@keyframes warningCardShake {
+    0% {
+        opacity: 0;
+        transform: scale(1.08);
+    }
+    24% {
+        opacity: 1;
+        transform: translateX(-7px) scale(1);
+    }
+    48% {
+        transform: translateX(6px);
+    }
+    70% {
+        transform: translateX(-4px);
+    }
+    88% {
+        transform: translateX(2px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateX(0);
+    }
 }
 
 .polar-ban-title {
