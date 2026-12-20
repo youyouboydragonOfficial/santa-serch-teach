@@ -1137,11 +1137,9 @@
                 svg.appendChild(createSvgElement("path", { d: "M4.5 19.5l3.6-.8L18.4 8.4a1.8 1.8 0 0 0 0-2.6l-.2-.2a1.8 1.8 0 0 0-2.6 0L5.3 15.9Z" }));
                 svg.appendChild(createSvgElement("path", { d: "M13.8 7.4l2.8 2.8" }));
                 break;
-            case "reset-refresh":
-                svg.appendChild(createSvgElement("path", { d: "M4.5 12a7.5 7.5 0 0 1 13.2-4.8L19.5 9" }));
-                svg.appendChild(createSvgElement("path", { d: "M19.5 4.8V9h-4.2" }));
-                svg.appendChild(createSvgElement("path", { d: "M19.5 12a7.5 7.5 0 0 1-13.2 4.8L4.5 15" }));
-                svg.appendChild(createSvgElement("path", { d: "M4.5 19.2V15h4.2" }));
+            case "new-chat":
+                svg.appendChild(createSvgElement("path", { d: "M19 11.5a7 7 0 0 1-7 7H7.2L4 20.5v-3.8A7 7 0 1 1 19 11.5Z" }));
+                svg.appendChild(createSvgElement("path", { d: "M12 8.5v6M9 11.5h6" }));
                 break;
             case "link-source":
                 svg.appendChild(createSvgElement("path", { d: "M9.5 14.5l5-5" }));
@@ -3336,9 +3334,9 @@
         resetBtn.type = "button";
         resetBtn.className = "reset-chat-button";
         resetBtn.disabled = true;
-        resetBtn.setAttribute("aria-label", "会話をリセットして最初から始める");
-        resetBtn.setAttribute("title", "表示中のメッセージとAIへの会話履歴をリセットし、最初からやり直します");
-        setIconLabel(resetBtn, "reset-refresh", "会話をリセット", "ui-icon--sm");
+        resetBtn.setAttribute("aria-label", "保存済みの履歴を残して新規チャットを作成");
+        resetBtn.setAttribute("title", "いま表示中の画面を閉じて新規チャットを作成します（保存済みの会話履歴は消えません）");
+        setIconLabel(resetBtn, "new-chat", "新規チャットを作成", "ui-icon--sm");
 
         const lockBtn = document.createElement("button");
         lockBtn.type = "button";
@@ -5524,7 +5522,7 @@
             const newConvBtn = document.createElement("button");
             newConvBtn.type = "button";
             newConvBtn.className = "polar-primary-btn";
-            newConvBtn.textContent = "新しい会話を始める";
+            newConvBtn.textContent = "新規チャットを作成";
             newConvBtn.disabled = isSending;
             newConvBtn.addEventListener("click", () => {
                 if (!chatRefs || isSending || isWorkspaceReadOnlyLocked()) return;

@@ -2147,8 +2147,9 @@ body {
     }
 
     .chat-header {
-        padding: 10px 18px 12px;
-        gap: 10px;
+        padding: 10px 14px 12px;
+        gap: 8px 10px;
+        flex-wrap: wrap;
     }
 
     .chat-header__emblem {
@@ -2176,6 +2177,9 @@ body {
     }
 
     .chat-header__actions {
+        width: 100%;
+        justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 5px;
     }
 
